@@ -9,6 +9,22 @@ type Dong = Record<string, unknown>;
 const duLieu = (page: Page) =>
 	page.evaluate(() => (JSON.parse(localStorage.getItem('vslink-tn-du-lieu') ?? '[]') as { d: Dong }[]).map((m) => m.d));
 
+type BanGhiKp = { id: string; du_lieu: string; gui: number };
+/** Doc toan bo keypoint W5 trong IndexedDB cua trang. */
+const docKp = (page: Page) =>
+	page.evaluate(
+		() =>
+			new Promise<BanGhiKp[]>((xong, loi) => {
+				const r = indexedDB.open('vslink-tn', 1);
+				r.onsuccess = () => {
+					const g = r.result.transaction('kp').objectStore('kp').getAll();
+					g.onsuccess = () => xong(g.result as BanGhiKp[]);
+					g.onerror = () => loi(g.error);
+				};
+				r.onerror = () => loi(r.error);
+			})
+	);
+
 async function lamBaiNhanDien(page: Page, tu: number) {
 	for (let k = tu; k <= 8; k++) {
 		await expect(page.getByTestId('dem-cau')).toHaveText(`Câu ${k}/8`);
@@ -19,7 +35,8 @@ async function lamBaiNhanDien(page: Page, tu: number) {
 }
 
 async function traLoiCauHoi(page: Page) {
-	await expect(page.getByRole('heading', { name: 'Bạn thấy phần học vừa rồi thế nào?' })).toBeVisible();
+	// buoc hoc ban nhanh keo dai THOI_GIAN_NHANH.hoc = 45 s roi moi tu chuyen
+	await expect(page.getByRole('heading', { name: 'Bạn thấy phần học vừa rồi thế nào?' })).toBeVisible({ timeout: 60_000 });
 	for (const fs of await page.locator('fieldset').all()) await fs.locator('label').nth(4).click();
 	await page.getByRole('button', { name: 'Tiếp tục' }).click();
 }
@@ -93,6 +110,11 @@ test('mot luot day du (G1: bo A co phan hoi truoc, bo B khong phan hoi sau)', as
 	const kyLai = ds.filter((d) => d.su_kien === 'ky-lai');
 	expect(new Set(kyLai.map((d) => d.tu_i)).size).toBe(kyLai.length); // moi tu 1 lan
 
+	// W5: moi lan ky ("ky", "ky-lai") co keypoint tho trong IndexedDB, cung id voi dong du lieu
+	const kp = await docKp(page);
+	expect(kp.map((b) => b.id).sort()).toEqual([...ky, ...kyLai].map((d) => d.id as string).sort());
+	expect(kp.every((b) => b.gui === 0 && /^[A-Za-z0-9+/=]+$/.test(b.du_lieu) && b.du_lieu.startsWith('VksB'))).toBe(true);
+
 	// nguoi tiep theo -> ve man hinh nhap ma; ma T dung lai duoc
 	await page.getByTestId('nguoi-tiep').click();
 	await expect(page.getByTestId('o-ma')).toBeVisible();
@@ -100,6 +122,9 @@ test('mot luot day du (G1: bo A co phan hoi truoc, bo B khong phan hoi sau)', as
 	// quan tri: tai CSV co du so dong
 	await page.goto('quan-tri/');
 	await expect(page.getByTestId('chua-gui')).toHaveText(String(ds.length)); // chua cau hinh Sheet
+	await expect(page.getByTestId('kp-chua-gui')).toHaveText(String(kp.length));
+	const [taiKp] = await Promise.all([page.waitForEvent('download'), page.getByTestId('tai-kp').click()]);
+	expect(JSON.parse(await readFile((await taiKp.path())!, 'utf8'))).toHaveLength(kp.length);
 	const [tai] = await Promise.all([page.waitForEvent('download'), page.getByTestId('tai-csv').click()]);
 	const noiDung = await readFile((await tai.path())!, 'utf8');
 	expect(noiDung.trim().split('\r\n')).toHaveLength(ds.length + 1);
@@ -162,3 +187,52 @@ test('gui Google Sheet: loi thi giu lai, lan sau gui tiep, khong mat dong', asyn
 	expect(nhan.every((d) => d.ma === 'T05')).toBe(true);
 	expect(loi.filter((x) => !/500/.test(x))).toEqual([]);
 });
+
+test('W5 keypoint: Apps Script cu thi KHONG danh dau da gui; ban moi nhan manh b64 va danh dau', async ({ page }, info) => {
+	test.skip(info.project.name === 'dien-thoai', 'thuc nghiem chay tren laptop');
+	const loi = await chuanBi(page);
+	const API = 'https://script.google.com/macros/s/gia-lap/exec';
+	await page.route('**/cau-hinh.json', (r) => r.fulfill({ json: { meo_api: '', ghi_api: API } }));
+	let banMoi = false;
+	const manh: { id: string; phan: number; tong: number; du_lieu: string }[] = [];
+	await page.route(API, async (r) => {
+		const body = JSON.parse(r.request().postData() ?? '{}') as { dong?: unknown[]; kp?: typeof manh };
+		if (!banMoi) return r.fulfill({ json: { ok: true, them: body.dong?.length ?? 0 } }); // Code.gs cu
+		manh.push(...(body.kp ?? []));
+		return r.fulfill({ json: { ok: true, them: body.dong?.length ?? 0, them_kp: body.kp?.length ?? 0 } });
+	});
+	await page.goto('quan-tri/'); // tao IndexedDB
+	await expect(page.getByTestId('kp-chua-gui')).toHaveText('0');
+	// mot lan ky gia: 200 khung -> 60.808 byte -> 81.080 ky tu base64 -> 3 manh
+	await page.evaluate(async () => {
+		const n = 200;
+		const b = new Uint8Array(8 + n * 304);
+		b.set([86, 75, 1, 75]);
+		new DataView(b.buffer).setUint32(4, n, true);
+		let s = '';
+		for (let i = 0; i < b.length; i++) s += String.fromCharCode(b[i]);
+		await new Promise<void>((xong) => {
+			const r = indexedDB.open('vslink-tn', 1);
+			r.onsuccess = () => {
+				const tx = r.result.transaction('kp', 'readwrite');
+				tx.objectStore('kp').put({ id: 'p1-5-abcd', ma: 'T01', phien: 'p1', may: 'M1', luc: '', tu_i: 3, du_lieu: btoa(s), gui: 0 });
+				tx.oncomplete = () => xong();
+			};
+		});
+	});
+	await page.reload();
+	// mo trang la tu gui: Code.gs cu -> bao loi, KHONG danh dau da gui
+	await expect(page.getByText('Apps Script chưa cập nhật bản nhận keypoint')).toBeVisible();
+	await expect(page.getByTestId('kp-chua-gui')).toHaveText('1');
+	banMoi = true;
+	await page.getByRole('button', { name: 'Gửi keypoint' }).click();
+	await expect(page.getByTestId('kp-chua-gui')).toHaveText('0');
+	expect(manh.map((m) => [m.id, m.phan, m.tong])).toEqual([
+		['p1-5-abcd', 0, 3],
+		['p1-5-abcd', 1, 3],
+		['p1-5-abcd', 2, 3]
+	]);
+	expect(manh.every((m) => m.du_lieu.startsWith('b64:') && m.du_lieu.length <= 40_004)).toBe(true);
+	expect(loi).toEqual([]);
+});
+

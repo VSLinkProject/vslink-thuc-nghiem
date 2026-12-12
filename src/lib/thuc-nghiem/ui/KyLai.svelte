@@ -63,7 +63,7 @@
 		});
 		if (myId !== id || daGhi) return;
 		soLan++;
-		kho.ghi({
+		const idDong = kho.ghi({
 			buoc: 'ky-lai',
 			su_kien: 'ky-lai',
 			lan: soLan,
@@ -78,6 +78,7 @@
 			fps: Math.round(phien.fps),
 			ghi_chu: probs ? '' : 'loi-mo-hinh'
 		});
+		void kho.ghiKp(idDong, khung, muc); // W5: keypoint tho, gan voi dong vua ghi
 		if (soLan >= SO_LAN_KY_LAI) {
 			daGhi = true;
 			phien.tamDung = true;

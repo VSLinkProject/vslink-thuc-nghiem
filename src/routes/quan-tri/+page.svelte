@@ -6,6 +6,7 @@
 	import { onMount } from 'svelte';
 	import { base } from '$app/paths';
 	import { kho } from '$lib/thuc-nghiem/kho.svelte';
+	import { tatCaKp } from '$lib/thuc-nghiem/keypoint';
 	import { keHoach } from '$lib/thuc-nghiem/logic';
 	import { BO_TU } from '$lib/thuc-nghiem/cau-hinh';
 	import { taiTruocVideo } from '$lib/thuc-nghiem/video';
@@ -62,6 +63,17 @@
 		a.href = URL.createObjectURL(blob);
 		const d = new Date();
 		a.download = `vslink-thuc-nghiem-${kho.may}-${d.getMonth() + 1}-${d.getDate()}-${d.getHours()}h${d.getMinutes()}.csv`;
+		a.click();
+		setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+	}
+
+	/** W5: tep .json du phong cua keypoint tho (doc bang scripts/doc_keypoint.py) */
+	async function taiKp() {
+		const blob = new Blob([JSON.stringify(await tatCaKp())], { type: 'application/json' });
+		const a = document.createElement('a');
+		a.href = URL.createObjectURL(blob);
+		const d = new Date();
+		a.download = `vslink-keypoint-${kho.may}-${d.getMonth() + 1}-${d.getDate()}-${d.getHours()}h${d.getMinutes()}.json`;
 		a.click();
 		setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 	}
@@ -124,6 +136,21 @@
 				onclick={() => confirm('Xoá khỏi máy các dòng ĐÃ gửi lên Sheet? (dòng chưa gửi vẫn giữ)') && kho.donDaGui()}
 			>
 				Dọn dòng đã gửi
+			</button>
+		</div>
+		<p>
+			Keypoint thô (W5): {kho.kpTong} lần ký · <b data-testid="kp-chua-gui">{kho.kpChuaGui}</b> chưa gửi
+			{#if kho.loiGuiKp}<br /><span class="loi">Lỗi gửi keypoint: {kho.loiGuiKp}</span>{/if}
+		</p>
+		<div class="nut-ds">
+			<button class="nut" onclick={taiKp} disabled={!kho.kpTong} data-testid="tai-kp"><Download size={18} /> Tải keypoint (.json)</button>
+			<button class="nut vien" onclick={() => kho.guiKp()} disabled={!kho.api || !kho.kpChuaGui}><Send size={18} /> Gửi keypoint</button>
+			<button
+				class="nut vien"
+				disabled={kho.kpTong === kho.kpChuaGui}
+				onclick={() => confirm('Xoá khỏi máy keypoint ĐÃ gửi lên Sheet? (cái chưa gửi vẫn giữ)') && kho.donKpDaGui()}
+			>
+				Dọn keypoint đã gửi
 			</button>
 		</div>
 		<p>Người làm xong (mã F) trên máy này: <b>{daXong.length}</b> — {theoNhom.map((x) => `${x.g}: ${x.n}`).join(' · ')}</p>

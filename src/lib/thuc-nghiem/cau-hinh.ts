@@ -16,7 +16,7 @@
 // | B  | Con bò (56)       | 2    | 0,948   | 2,13 s |
 
 /** Tang moi lan sua web: hien o goc tren de biet web da cap nhat chua. */
-export const PHIEN_BAN = 'bản 5 · học xong sớm';
+export const PHIEN_BAN = 'bản 6 · ghi keypoint';
 
 export type MaBo = 'A' | 'B';
 export type DieuKien = 'co-phan-hoi' | 'khong-phan-hoi';

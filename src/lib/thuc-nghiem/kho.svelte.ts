@@ -5,6 +5,7 @@
 import { base } from '$app/paths';
 import { NHAN } from '$lib/loi/tu-vung';
 import { csv, dinhDangGio, docMa, type Dong, type Ma } from './logic';
+import { chiaManh, danhDauDaGui, demKp, donKpDaGui, layChuaGui, luuKp, maHoaKhung, type KhungTho } from './keypoint';
 
 export const BUOC = ['bat-dau', 'huong-dan', 'truoc', 'hoc-1', 'hoi-1', 'hoc-2', 'hoi-2', 'sau', 'ky-lai', 'xong'] as const;
 export type Buoc = (typeof BUOC)[number];
@@ -56,6 +57,11 @@ class Kho {
 	dangGui = $state(false);
 	loiGui = $state<string | null>(null);
 	daNap = $state(false);
+	/** W5: so lan ky co keypoint tho trong may / chua gui len Sheet */
+	kpTong = $state(0);
+	kpChuaGui = $state(0);
+	loiGuiKp = $state<string | null>(null);
+	private dangGuiKp = false;
 	private hen = 0;
 
 	get chuaGui() {
@@ -73,10 +79,18 @@ class Kho {
 			.then((c: { ghi_api?: string }) => {
 				this.api = (import.meta.env.VITE_GHI_API as string | undefined) || c.ghi_api || '';
 				this.gui();
+				this.guiKp();
 			})
 			.catch(() => {});
-		window.addEventListener('online', () => this.gui());
-		this.hen = window.setInterval(() => this.chuaGui && this.gui(), 20_000);
+		window.addEventListener('online', () => {
+			this.gui();
+			this.guiKp();
+		});
+		this.hen = window.setInterval(() => {
+			if (this.chuaGui) this.gui();
+			if (this.kpChuaGui) this.guiKp();
+		}, 20_000);
+		void this.demLaiKp();
 	}
 
 	datMay(may: string) {
@@ -125,8 +139,8 @@ class Kho {
 		this.gui();
 	}
 
-	/** Them mot dong; tu dien ma / nhom / may / phien / luc. */
-	ghi(d: Omit<Dong, 'id'>) {
+	/** Them mot dong; tu dien ma / nhom / may / phien / luc. Tra ve id cua dong. */
+	ghi(d: Omit<Dong, 'id'>): string {
 		const p = this.phien;
 		const dong: Dong = {
 			id: `${p?.id ?? 'x'}-${this.duLieu.length}-${idNgauNhien().slice(0, 4)}`,
@@ -144,8 +158,63 @@ class Kho {
 		viet(KHOA_DU_LIEU, $state.snapshot(this.duLieu));
 		clearTimeout(this.henGui);
 		this.henGui = window.setTimeout(() => this.gui(), 1500);
+		return dong.id;
 	}
 	private henGui = 0;
+
+	/** W5: luu keypoint tho cua mot lan ky (gan voi dong idDong) roi gui khi co mang. Loi thi bo qua, khong chan thuc nghiem. */
+	async ghiKp(idDong: string, khung: KhungTho[], tuI: number | null) {
+		const p = this.phien;
+		try {
+			await luuKp({ id: idDong, ma: p?.ma ?? '', phien: p?.id ?? '', may: p?.may ?? this.may, luc: dinhDangGio(Date.now()), tu_i: tuI, du_lieu: maHoaKhung(khung), gui: 0 });
+		} catch (e) {
+			console.error('[thuc-nghiem] khong luu duoc keypoint:', e);
+			return;
+		}
+		await this.demLaiKp();
+		void this.guiKp();
+	}
+
+	async demLaiKp() {
+		try {
+			const d = await demKp();
+			this.kpTong = d.tong;
+			this.kpChuaGui = d.chuaGui;
+		} catch (e) {
+			console.error('[thuc-nghiem] khong dem duoc keypoint:', e);
+		}
+	}
+
+	/** Gui keypoint chua gui, moi lan ky mot yeu cau (chia manh <= 40.000 ky tu). Loi thi giu lai, lan sau gui tiep. */
+	async guiKp() {
+		if (!this.api || this.dangGuiKp || (typeof navigator !== 'undefined' && navigator.onLine === false)) return;
+		this.dangGuiKp = true;
+		try {
+			for (let vong = 0; vong < 100; vong++) {
+				const [b] = await layChuaGui(1);
+				if (!b) break;
+				const manh = chiaManh(b.du_lieu);
+				const kp = manh.map((du_lieu, phan) => ({ id: b.id, phan, tong: manh.length, ma: b.ma, phien: b.phien, may: b.may, luc: b.luc, tu_i: b.tu_i, du_lieu }));
+				const r = await fetch(this.api, { method: 'POST', body: JSON.stringify({ kp }) });
+				const j = (await r.json().catch(() => ({}))) as { ok?: boolean; loi?: string; them_kp?: number };
+				if (!r.ok || !j.ok) throw new Error(j.loi || `HTTP ${r.status}`);
+				// Apps Script cu (chua cap nhat) van tra ok nhung KHONG luu keypoint -> khong danh dau da gui
+				if (typeof j.them_kp !== 'number') throw new Error('Apps Script chưa cập nhật bản nhận keypoint (W5)');
+				await danhDauDaGui(b.id);
+			}
+			this.loiGuiKp = null;
+		} catch (e) {
+			this.loiGuiKp = String((e as Error)?.message ?? e);
+		} finally {
+			this.dangGuiKp = false;
+			await this.demLaiKp();
+		}
+	}
+
+	async donKpDaGui() {
+		await donKpDaGui();
+		await this.demLaiKp();
+	}
 
 	/** Gui cac dong chua gui (toi da 200 dong / lan). Loi thi giu lai, lan sau gui tiep. */
 	async gui() {

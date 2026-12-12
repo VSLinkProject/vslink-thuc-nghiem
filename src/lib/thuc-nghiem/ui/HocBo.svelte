@@ -118,7 +118,7 @@
 		dem[muc].ky++;
 		if (d.mucDo === 'dung') dem[muc].dung++;
 		soLanKyTuNay++;
-		kho.ghi({
+		const idDong = kho.ghi({
 			buoc,
 			su_kien: 'ky',
 			lan: luot.lan,
@@ -134,6 +134,7 @@
 			fps: Math.round(phien.fps),
 			ghi_chu: coPhanHoi ? `bo_phan=${JSON.stringify(d.boPhan)};giai_doan=${d.giaiDoanLechNhat ?? ''}` : ''
 		});
+		void kho.ghiKp(idDong, khung, muc); // W5: keypoint tho, gan voi dong vua ghi
 		ketQua = { id: myId, duKien: d, cau: cauMeoMau(d) };
 		thongBao = null;
 		loiCham = null;
