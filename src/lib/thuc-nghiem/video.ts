@@ -1,4 +1,4 @@
-// Video mau cua 8 tu thuc nghiem. Uu tien tep dat san trong static/video/<i>.mp4
+// Video mau cua 12 tu thuc nghiem (TN2). Uu tien tep dat san trong static/video/<i>.mp4
 // (npm run tai-video) de khong phu thuoc wifi truong; chua co thi dung link QIPEDC
 // trong static/du-lieu/video-mau.json.
 import { base } from '$app/paths';
@@ -35,7 +35,7 @@ export function napVideoThucNghiem(): Promise<Record<number, VideoMau | null>> {
 	return hua;
 }
 
-/** Tai truoc ca 8 video vao bo nho dem trinh duyet. Tra ve so video tai duoc. */
+/** Tai truoc ca 12 video vao bo nho dem trinh duyet. Tra ve so video tai duoc. */
 export async function taiTruocVideo(): Promise<{ ok: number; loi: string[] }> {
 	const ds = await napVideoThucNghiem();
 	const loi: string[] = [];

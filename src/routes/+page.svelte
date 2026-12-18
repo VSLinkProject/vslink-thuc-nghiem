@@ -1,6 +1,7 @@
 <!--
 	Luong mot nguoi tham gia (mot chieu, khong quay lai):
-	bat-dau -> huong-dan -> truoc -> hoc-1 -> hoi-1 -> hoc-2 -> hoi-2 -> sau -> ky-lai -> xong
+	bat-dau -> dong-y -> huong-dan -> truoc -> hoc-1 -> hoi-1 -> hoc-2 -> hoi-2 -> nghi -> sau
+	-> ky-lai -> danh-gia -> xong   (dong-y bo qua neu DONG_Y_TREN_WEB = false)
 	Trang thai luu trong may (kho.svelte.ts): tai lai trang thi lam tiep dung buoc.
 	?gia-lap=1 : "nguoi que" ky thay camera (chay thu khong can webcam)
 	?nhanh=1   : buoc hoc chi vai giay (nhom chay thu luong)
@@ -9,7 +10,9 @@
 	import { onMount } from 'svelte';
 	import { kho, BUOC } from '$lib/thuc-nghiem/kho.svelte';
 	import { keHoach } from '$lib/thuc-nghiem/logic';
-	import { THOI_GIAN, THOI_GIAN_NHANH } from '$lib/thuc-nghiem/cau-hinh';
+	import { CAU_MO, DONG_Y_TREN_WEB, THOI_GIAN, THOI_GIAN_NHANH, UMUX_LITE } from '$lib/thuc-nghiem/cau-hinh';
+	import DongY from '$lib/thuc-nghiem/ui/DongY.svelte';
+	import Nghi from '$lib/thuc-nghiem/ui/Nghi.svelte';
 	import BatDau from '$lib/thuc-nghiem/ui/BatDau.svelte';
 	import HuongDan from '$lib/thuc-nghiem/ui/HuongDan.svelte';
 	import NhanDien from '$lib/thuc-nghiem/ui/NhanDien.svelte';
@@ -31,8 +34,10 @@
 	const p = $derived(kho.phien);
 	const luot = $derived(p ? keHoach(p.nhom) : null);
 	const thoiGianHoc = $derived(nhanh ? THOI_GIAN_NHANH.hoc : THOI_GIAN.hoc);
-	const soBuoc = BUOC.length - 2; // bo bat-dau va xong
-	const thuTu = $derived(p ? BUOC.indexOf(p.buoc) : 0);
+	const thoiGianNghi = $derived(nhanh ? THOI_GIAN_NHANH.nghi : THOI_GIAN.nghi);
+	const CAC_BUOC = BUOC.filter((b) => b !== 'bat-dau' && b !== 'xong' && (DONG_Y_TREN_WEB || b !== 'dong-y'));
+	const soBuoc = CAC_BUOC.length;
+	const thuTu = $derived(p ? CAC_BUOC.indexOf(p.buoc as (typeof CAC_BUOC)[number]) + 1 : 0);
 
 	function xong() {
 		kho.ghi({ buoc: 'xong', su_kien: 'ket-thuc', ms: p ? Date.now() - p.batDau : null });
@@ -62,7 +67,9 @@
 		{/if}
 
 		{#key p.buoc}
-			{#if p.buoc === 'huong-dan'}
+			{#if p.buoc === 'dong-y'}
+				<DongY onXong={() => kho.sangBuoc('huong-dan')} onTuChoi={(l) => kho.ketThuc(l)} />
+			{:else if p.buoc === 'huong-dan'}
 				<HuongDan {giaLap} onXong={() => kho.sangBuoc('truoc')} />
 			{:else if p.buoc === 'truoc'}
 				<NhanDien phan="truoc" onXong={() => kho.sangBuoc('hoc-1')} />
@@ -73,11 +80,21 @@
 			{:else if p.buoc === 'hoc-2' && luot}
 				<HocBo luot={luot[1]} thoiGian={thoiGianHoc} {giaLap} onXong={() => kho.sangBuoc('hoi-2')} />
 			{:else if p.buoc === 'hoi-2' && luot}
-				<CauHoi luot={luot[1]} onXong={() => kho.sangBuoc('sau')} />
+				<CauHoi luot={luot[1]} onXong={() => kho.sangBuoc('nghi')} />
+			{:else if p.buoc === 'nghi'}
+				<Nghi thoiGian={thoiGianNghi} onXong={() => kho.sangBuoc('sau')} />
 			{:else if p.buoc === 'sau'}
 				<NhanDien phan="sau" onXong={() => kho.sangBuoc('ky-lai')} />
 			{:else if p.buoc === 'ky-lai'}
-				<KyLai {giaLap} onXong={xong} />
+				<KyLai {giaLap} onXong={() => kho.sangBuoc('danh-gia')} />
+			{:else if p.buoc === 'danh-gia'}
+				<CauHoi
+					cau={UMUX_LITE}
+					tieuDe="Bạn thấy web học có Mèo chấm thế nào?"
+					moTa="Hai câu cuối, nghĩ về phần học có Mèo chấm Đúng / Gần đúng / Chưa đúng."
+					cauMo={CAU_MO}
+					onXong={xong}
+				/>
 			{:else if p.buoc === 'xong'}
 				<section class="the xong" data-testid="man-xong">
 					<Meo tamTrang="vui" kichThuoc={120} />

@@ -8,7 +8,8 @@
 	import { kho } from '$lib/thuc-nghiem/kho.svelte';
 	import { tatCaKp } from '$lib/thuc-nghiem/keypoint';
 	import { keHoach } from '$lib/thuc-nghiem/logic';
-	import { BO_TU } from '$lib/thuc-nghiem/cau-hinh';
+	import { BO_TU, DONG_Y_TREN_WEB, PHIEN_BAN, phieuConTrong } from '$lib/thuc-nghiem/cau-hinh';
+	import { TAT_CA_TU } from '$lib/thuc-nghiem/logic';
 	import { taiTruocVideo } from '$lib/thuc-nghiem/video';
 	import { napMoHinh, chayMoHinh } from '$lib/loi/mo-hinh';
 	import { napHolistic } from '$lib/loi/nhan-dang';
@@ -30,8 +31,9 @@
 		kiem = [
 			{ ten: 'Mô hình ký hiệu (14 MB)', ok: null, chi: '' },
 			{ ten: 'Bộ nhận dáng người MediaPipe', ok: null, chi: '' },
-			{ ten: '8 video mẫu', ok: null, chi: '' },
-			{ ten: 'Gửi dữ liệu lên Google Sheet', ok: null, chi: '' }
+			{ ten: `${TAT_CA_TU.length} video mẫu`, ok: null, chi: '' },
+			{ ten: 'Gửi dữ liệu lên Google Sheet', ok: null, chi: '' },
+			{ ten: 'Phiếu đồng ý', ok: null, chi: '' }
 		];
 		const t0 = performance.now();
 		try {
@@ -48,11 +50,19 @@
 			kiem[1] = { ...kiem[1], ok: false, chi: String(e) };
 		}
 		const v = await taiTruocVideo();
-		kiem[2] = { ...kiem[2], ok: v.ok === 8, chi: `${v.ok}/8 ${v.loi.join('; ')}` };
+		kiem[2] = { ...kiem[2], ok: v.ok === TAT_CA_TU.length, chi: `${v.ok}/${TAT_CA_TU.length} ${v.loi.join('; ')}` };
 		if (!kho.api) kiem[3] = { ...kiem[3], ok: false, chi: 'Chưa có ghi_api trong cau-hinh.json — dữ liệu chỉ nằm trong máy, nhớ tải CSV.' };
 		else {
 			await kho.gui();
 			kiem[3] = { ...kiem[3], ok: !kho.loiGui, chi: kho.loiGui ?? `còn ${kho.chuaGui} dòng chưa gửi` };
+		}
+		const thieu = phieuConTrong();
+		if (!DONG_Y_TREN_WEB) kiem[4] = { ...kiem[4], ok: true, chi: 'dùng phiếu giấy (DONG_Y_TREN_WEB = false)' };
+		else if (thieu.length) kiem[4] = { ...kiem[4], ok: false, chi: `Phiếu còn chỗ "…" chưa điền: ${thieu.join(', ')} (sửa cau-hinh.ts).` };
+		else if (!kho.apiDongY) kiem[4] = { ...kiem[4], ok: false, chi: 'Chưa có dong_y_api trong cau-hinh.json: phiếu (có tên) chỉ nằm trong máy.' };
+		else {
+			await kho.guiDongY();
+			kiem[4] = { ...kiem[4], ok: !kho.loiGuiDongY, chi: kho.loiGuiDongY ?? `còn ${kho.dongY.length} phiếu chưa gửi` };
 		}
 		dangKiem = false;
 	}
@@ -63,6 +73,17 @@
 		a.href = URL.createObjectURL(blob);
 		const d = new Date();
 		a.download = `vslink-thuc-nghiem-${kho.may}-${d.getMonth() + 1}-${d.getDate()}-${d.getHours()}h${d.getMinutes()}.csv`;
+		a.click();
+		setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+	}
+
+	/** Phieu dong y chua gui (CO TEN + chu ky) — chi tai khi khong gui duoc; giu file can than. */
+	function taiDongY() {
+		if (!confirm('File có HỌ TÊN và CHỮ KÝ. Chỉ lưu vào máy của người giữ phiếu, không gửi lên nhóm chat. Tải?')) return;
+		const blob = new Blob([kho.jsonDongY()], { type: 'application/json' });
+		const a = document.createElement('a');
+		a.href = URL.createObjectURL(blob);
+		a.download = `vslink-dong-y-${kho.may}.json`;
 		a.click();
 		setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 	}
@@ -79,7 +100,7 @@
 	}
 
 	const daXong = $derived(
-		[...new Set(kho.duLieu.filter((m) => m.d.su_kien === 'ket-thuc' && m.d.loai_ma === 'F').map((m) => `${m.d.ma}|${m.d.nhom}`))].map(
+		[...new Set(kho.duLieu.filter((m) => m.d.su_kien === 'ket-thuc' && m.d.loai_ma === 'P').map((m) => `${m.d.ma}|${m.d.nhom}`))].map(
 			(x) => x.split('|')
 		)
 	);
@@ -96,6 +117,7 @@
 
 <div class="khung-trang quan-tri">
 	<h1>Quản trị máy {kho.may}</h1>
+	<p class="nho">{PHIEN_BAN}</p>
 	<p><a href="{base}/">← Về màn hình người tham gia</a> · <a href="{base}/kiem-tra/">Kiểm tra hệ thống chi tiết</a></p>
 
 	<section class="the">
@@ -153,7 +175,18 @@
 				Dọn keypoint đã gửi
 			</button>
 		</div>
-		<p>Người làm xong (mã F) trên máy này: <b>{daXong.length}</b> — {theoNhom.map((x) => `${x.g}: ${x.n}`).join(' · ')}</p>
+		{#if DONG_Y_TREN_WEB}
+			<p>
+				Phiếu đồng ý (có tên): <b data-testid="dong-y-chua-gui">{kho.dongY.length}</b> chưa gửi ·
+				{kho.apiDongY ? 'đã cấu hình Sheet đồng ý' : 'CHƯA cấu hình Sheet đồng ý'}
+				{#if kho.loiGuiDongY}<br /><span class="loi">Lỗi gửi phiếu: {kho.loiGuiDongY}</span>{/if}
+			</p>
+			<div class="nut-ds">
+				<button class="nut vien" onclick={() => kho.guiDongY()} disabled={!kho.apiDongY || !kho.dongY.length}><Send size={18} /> Gửi phiếu</button>
+				<button class="nut vien" onclick={taiDongY} disabled={!kho.dongY.length}><Download size={18} /> Tải phiếu chưa gửi</button>
+			</div>
+		{/if}
+		<p>Người làm xong (mã P) trên máy này: <b>{daXong.length}</b> — {theoNhom.map((x) => `${x.g}: ${x.n}`).join(' · ')}</p>
 	</section>
 
 	<section class="the">
@@ -192,6 +225,9 @@
 	h2,
 	p {
 		margin: 0;
+	}
+	.nho {
+		color: var(--chu-phu);
 	}
 	section {
 		display: grid;

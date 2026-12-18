@@ -9,9 +9,10 @@ import { CatDoan, type KhungVao, type LyDoBo, type PhaCatDoan } from './cat-doan
 import { docTinHieu, khungTuHolistic, type KetQuaHolistic, type Khung, type TinHieu } from './diem';
 import { ketQuaTuKhung, khungKichBan } from './gia-lap';
 import { CAT_DOAN } from './hang-so';
-import { napMoHinh } from './mo-hinh';
-import { napHolistic, thoiDiemTang } from './nhan-dang';
+import { napMoHinh, type LoaiMoHinh } from './mo-hinh';
+import { delegateHolistic, napHolistic, thoiDiemTang } from './nhan-dang';
 import { ButVe, docKieuVe, luuKieuVe, type KieuVe } from './ve';
+import { t } from '$lib/ngon-ngu.svelte';
 
 export type TrangThaiCamera = 'tat' | 'dang-mo' | 'dang-nap' | 'chay' | 'loi';
 
@@ -25,12 +26,12 @@ export type SuKienCamera = {
 function moTaLoiCamera(e: unknown): string {
 	const ten = (e as { name?: string })?.name ?? '';
 	if (ten === 'NotAllowedError' || ten === 'SecurityError')
-		return 'Bạn chưa cho phép dùng camera. Bấm vào biểu tượng ổ khoá cạnh thanh địa chỉ để cho phép, rồi thử lại nhé.';
-	if (ten === 'NotFoundError' || ten === 'OverconstrainedError') return 'Không tìm thấy camera nào trên máy này.';
-	if (ten === 'NotReadableError') return 'Camera đang được ứng dụng khác dùng (Zoom, Meet…). Tắt ứng dụng đó rồi thử lại nhé.';
+		return t('Bạn chưa cho phép dùng camera. Bấm vào biểu tượng ổ khoá cạnh thanh địa chỉ để cho phép, rồi thử lại nhé.', 'Camera access is blocked. Click the lock icon next to the address bar to allow it, then try again.');
+	if (ten === 'NotFoundError' || ten === 'OverconstrainedError') return t('Không tìm thấy camera nào trên máy này.', 'No camera found on this device.');
+	if (ten === 'NotReadableError') return t('Camera đang được ứng dụng khác dùng (Zoom, Meet…). Tắt ứng dụng đó rồi thử lại nhé.', 'The camera is being used by another app (Zoom, Meet…). Close it and try again.');
 	if (!navigator.mediaDevices?.getUserMedia)
-		return 'Trình duyệt này không mở được camera. Hãy dùng Chrome, Edge hoặc Safari bản mới, và mở web bằng https.';
-	return `Không mở được camera (${ten || String(e)}).`;
+		return t('Trình duyệt này không mở được camera. Hãy dùng Chrome, Edge hoặc Safari bản mới, và mở web bằng https.', 'This browser cannot open the camera. Use a recent Chrome, Edge or Safari, and open the site over https.');
+	return t(`Không mở được camera (${ten || String(e)}).`, `Could not open the camera (${ten || String(e)}).`);
 }
 
 export class PhienCamera {
@@ -39,6 +40,8 @@ export class PhienCamera {
 	tinHieu = $state<TinHieu | null>(null);
 	pha = $state<PhaCatDoan>('cho');
 	fps = $state(0);
+	/** GPU hay CPU MediaPipe dang dung — CPU cham ~2,5 lan (do 9/12/2026). */
+	delegate = $state<'GPU' | 'CPU' | null>(null);
 	/** giay tu luc bat dau ky (de ve vong tien trinh) */
 	thoiGianKy = $state(0);
 	giaLap = $state(false);
@@ -59,7 +62,10 @@ export class PhienCamera {
 	private hen = 0;
 	private henVideo = 0;
 
-	constructor(private su: SuKienCamera = {}) {}
+	constructor(
+		private su: SuKienCamera = {},
+		private loaiMoHinh: LoaiMoHinh = 'hoc'
+	) {}
 
 	/** Goi trong onMount (trinh duyet): lay lua chon net ve da luu. */
 	napKieuVe() {
@@ -85,7 +91,7 @@ export class PhienCamera {
 		this.cat.datLai();
 		this.pha = 'cho';
 		// nap san mo hinh ky hieu (14 MB) trong luc mo camera -> lan ky dau khong phai cho
-		napMoHinh().catch(() => {});
+		napMoHinh(this.loaiMoHinh).catch(() => {});
 		if (giaLap) {
 			this.kichThuoc = { rong: 720, cao: 720 };
 			this.trangThai = 'chay';
@@ -116,10 +122,11 @@ export class PhienCamera {
 		let may: HolisticLandmarker;
 		try {
 			may = await holistic;
+			this.delegate = delegateHolistic();
 		} catch {
 			this.dung();
 			this.trangThai = 'loi';
-			this.loi = 'Không tải được bộ nhận dáng người. Kiểm tra kết nối mạng rồi bấm Thử lại nhé.';
+			this.loi = t('Không tải được bộ nhận dáng người. Kiểm tra kết nối mạng rồi bấm Thử lại nhé.', 'Could not load the body tracker. Check your connection, then click Try again.');
 			return;
 		}
 		if (this.trangThai !== 'dang-nap') return; // da bi tat trong luc cho

@@ -18,9 +18,12 @@ var TEN_TRANG = 'du_lieu';
 var TEN_KP = 'keypoint';
 var COT_KP = ['id', 'phan', 'tong', 'ma', 'phien', 'may', 'luc', 'tu_i', 'du_lieu', 'nhan_luc'];
 var MAU_KP = /^b64:[A-Za-z0-9+\/=]{0,45000}$/;
+// TN2 (18/12/2026): them 4 cot (tre_ms, tre_bo_phan_ms, thay_tay, phien_ban) truoc nhan_luc.
+// TN2 PHAI dung Google Sheet MOI (khong ghi chung voi dot thang 10): neu trang du_lieu da co
+// tieu de kieu cu, script bao loi thay vi ghi lech cot.
 var COT = ['id', 'luc', 'ma', 'loai_ma', 'nhom', 'may', 'phien', 'buoc', 'su_kien', 'lan', 'bo', 'dieu_kien', 'tu_i', 'tu',
   'chon_i', 'chon', 'dung', 'hang', 'p', 'top1', 'top5', 'tu_doan', 'cau', 'diem', 'ms', 'thoi_luong', 'fps', 'ghi_chu',
-  'nhan_luc'];
+  'tre_ms', 'tre_bo_phan_ms', 'thay_tay', 'phien_ban', 'nhan_luc'];
 
 function traVe(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
@@ -38,6 +41,7 @@ function doPost(e) {
     var ds = Array.isArray(vao.dong) ? vao.dong.slice(0, 500) : [];
     var trang = SpreadsheetApp.getActive().getSheetByName(TEN_TRANG) || SpreadsheetApp.getActive().insertSheet(TEN_TRANG);
     if (trang.getLastRow() === 0) trang.appendRow(COT);
+    else damBaoTieuDe(trang);
     var n = trang.getLastRow();
     var daCo = {};
     if (n > 1) trang.getRange(2, 1, n - 1, 1).getValues().forEach(function (r) { daCo[r[0]] = true; });
@@ -62,6 +66,12 @@ function doPost(e) {
   } finally {
     khoa.releaseLock();
   }
+}
+
+/** Tieu de khac COT (Sheet cua dot thang 10) -> bao loi, khong ghi lech cot. */
+function damBaoTieuDe(trang) {
+  var cu = trang.getRange(1, 1, 1, trang.getLastColumn()).getValues()[0];
+  if (cu.join('|') !== COT.join('|')) throw new Error('Trang du_lieu la cua ban cu. TN2 can Google Sheet MOI (xem dau tep Code.gs).');
 }
 
 /** W5: ghi cac manh keypoint (id + phan khong trung). Chi nhan chuoi base64 co tien to "b64:". */

@@ -4,10 +4,11 @@
 // trang /quan-tri/ tai CSV ra duoc bat cu luc nao.
 import { base } from '$app/paths';
 import { NHAN } from '$lib/loi/tu-vung';
-import { csv, dinhDangGio, docMa, type Dong, type Ma } from './logic';
+import { csv, dinhDangGio, docMa, keHoach, type Dong, type Ma } from './logic';
+import { BO_TU, DONG_Y_TREN_WEB, MO_HINH, PHIEN_BAN, THOI_GIAN } from './cau-hinh';
 import { chiaManh, danhDauDaGui, demKp, donKpDaGui, layChuaGui, luuKp, maHoaKhung, type KhungTho } from './keypoint';
 
-export const BUOC = ['bat-dau', 'huong-dan', 'truoc', 'hoc-1', 'hoi-1', 'hoc-2', 'hoi-2', 'sau', 'ky-lai', 'xong'] as const;
+export const BUOC = ['bat-dau', 'dong-y', 'huong-dan', 'truoc', 'hoc-1', 'hoi-1', 'hoc-2', 'hoi-2', 'nghi', 'sau', 'ky-lai', 'danh-gia', 'xong'] as const;
 export type Buoc = (typeof BUOC)[number];
 
 export type Phien = Ma & {
@@ -24,6 +25,22 @@ export type Phien = Ma & {
 const KHOA_PHIEN = 'vslink-tn-phien';
 const KHOA_DU_LIEU = 'vslink-tn-du-lieu';
 const KHOA_MAY = 'vslink-tn-may';
+/** Phieu dong y (CO TEN) — hang doi rieng, gui sang Sheet dong y rieng, gui xong thi xoa ten khoi may. */
+const KHOA_DONG_Y = 'vslink-tn-dong-y';
+
+/** Mot phieu dong y ky tren may. chu_ky = anh PNG (data URL) cua chu ky tay. */
+export type PhieuDongY = {
+	ma: string;
+	ho_ten: string;
+	lop: string;
+	nam_sinh: string;
+	luc_ky: string;
+	phien_ban_phieu: string;
+	cac_y: string;
+	/** noi dung phieu luc ky (de Apps Script in PDF dung ban nguoi tham gia da doc) */
+	noi_dung: string;
+	chu_ky: string;
+};
 
 type MucDuLieu = { d: Dong; gui: boolean };
 
@@ -61,6 +78,12 @@ class Kho {
 	kpTong = $state(0);
 	kpChuaGui = $state(0);
 	loiGuiKp = $state<string | null>(null);
+	/** phieu dong y chua gui (co ten) */
+	dongY = $state<PhieuDongY[]>([]);
+	apiDongY = $state('');
+	loiGuiDongY = $state<string | null>(null);
+	private dangGuiDongY = false;
+	private soLoiJs = 0;
 	private dangGuiKp = false;
 	private hen = 0;
 
@@ -73,22 +96,36 @@ class Kho {
 		this.phien = doc<Phien | null>(KHOA_PHIEN, null);
 		this.duLieu = doc<MucDuLieu[]>(KHOA_DU_LIEU, []);
 		this.may = doc<string>(KHOA_MAY, 'M1');
+		this.dongY = doc<PhieuDongY[]>(KHOA_DONG_Y, []);
 		this.daNap = true;
+		// F5 / tai lai giua luot -> ghi lai de do do ben (so lan phai tai lai trang)
+		if (this.phien && this.phien.buoc !== 'xong') this.ghi({ buoc: this.phien.buoc, su_kien: 'tai-lai', ghi_chu: `vi_tri=${this.phien.viTri}` });
+		const baoLoi = (loai: string, tin: unknown) => {
+			if (!this.phien || this.soLoiJs >= 20) return;
+			this.soLoiJs++;
+			this.ghi({ buoc: this.phien.buoc, su_kien: 'loi-js', ghi_chu: `${loai}: ${String(tin).slice(0, 300)}` });
+		};
+		window.addEventListener('error', (e) => baoLoi('error', e.message));
+		window.addEventListener('unhandledrejection', (e) => baoLoi('promise', (e.reason as Error)?.message ?? e.reason));
 		fetch(`${base}/cau-hinh.json`, { cache: 'no-cache' })
 			.then((r) => (r.ok ? r.json() : {}))
-			.then((c: { ghi_api?: string }) => {
+			.then((c: { ghi_api?: string; dong_y_api?: string }) => {
 				this.api = (import.meta.env.VITE_GHI_API as string | undefined) || c.ghi_api || '';
+				this.apiDongY = (import.meta.env.VITE_DONG_Y_API as string | undefined) || c.dong_y_api || '';
 				this.gui();
 				this.guiKp();
+				this.guiDongY();
 			})
 			.catch(() => {});
 		window.addEventListener('online', () => {
 			this.gui();
 			this.guiKp();
+			this.guiDongY();
 		});
 		this.hen = window.setInterval(() => {
 			if (this.chuaGui) this.gui();
 			if (this.kpChuaGui) this.guiKp();
+			if (this.dongY.length) this.guiDongY();
 		}, 20_000);
 		void this.demLaiKp();
 	}
@@ -98,16 +135,67 @@ class Kho {
 		viet(KHOA_MAY, this.may);
 	}
 
-	/** Bat dau mot nguoi moi. Ma sai -> tra ve loi. */
-	batDau(maVao: string): string | null {
+	/** Bat dau mot nguoi moi. Ma sai -> tra ve loi. phuHuynhDaKy: nguoi huong dan da doi chieu danh sach GVCN. */
+	batDau(maVao: string, phuHuynhDaKy = false): string | null {
 		const m = docMa(maVao);
-		if (!m) return 'Mã chưa đúng dạng. Ví dụ: F01, F12 (chạy thử dùng T01).';
+		if (!m) return /^\s*[Ff]/.test(maVao) ? 'Mã F là của đợt tháng 10, không dùng lại. Dùng mã P001, P002… (chạy thử: T001).' : 'Mã chưa đúng dạng. Ví dụ: P001, P012 (chạy thử dùng T001).';
+		if (m.loai === 'P' && !phuHuynhDaKy) return 'Mã P (thật): đánh dấu "phụ huynh đã ký" sau khi đối chiếu danh sách GVCN.';
 		const daCo = this.duLieu.some((x) => x.d.ma === m.ma && x.d.su_kien === 'bat-dau');
-		if (daCo && m.loai === 'F') return `Mã ${m.ma} đã làm trên máy này rồi. Kiểm tra lại mã, hoặc vào trang Quản trị nếu cần làm lại.`;
-		this.phien = { ...m, id: idNgauNhien(), may: this.may, buoc: 'huong-dan', viTri: 0, hetGio: null, batDau: Date.now() };
+		if (daCo && m.loai === 'P') return `Mã ${m.ma} đã làm trên máy này rồi. Kiểm tra lại mã, hoặc vào trang Quản trị nếu cần làm lại.`;
+		this.phien = { ...m, id: idNgauNhien(), may: this.may, buoc: DONG_Y_TREN_WEB ? 'dong-y' : 'huong-dan', viTri: 0, hetGio: null, batDau: Date.now() };
 		viet(KHOA_PHIEN, this.phien);
 		this.ghi({ buoc: 'bat-dau', su_kien: 'bat-dau', ghi_chu: navigator.userAgent.slice(0, 160) });
+		const [l1, l2] = keHoach(m.nhom);
+		this.ghi({
+			buoc: 'bat-dau',
+			su_kien: 'cau-hinh',
+			ghi_chu: JSON.stringify({
+				mo_hinh: MO_HINH,
+				A: BO_TU.A,
+				B: BO_TU.B,
+				ke_hoach: [`${l1.bo}:${l1.dk}`, `${l2.bo}:${l2.dk}`],
+				thoi_gian: THOI_GIAN,
+				phu_huynh_da_ky: phuHuynhDaKy,
+				dong_y_tren_web: DONG_Y_TREN_WEB
+			})
+		});
 		return null;
+	}
+
+	/** Luu phieu dong y (co ten) vao hang doi rieng; du lieu thuc nghiem chi ghi "da ky" + ma. */
+	luuDongY(p: Omit<PhieuDongY, 'ma' | 'luc_ky'>) {
+		if (!this.phien) return;
+		const phieu: PhieuDongY = { ...p, ma: this.phien.ma, luc_ky: dinhDangGio(Date.now()) };
+		this.dongY = [...this.dongY, phieu];
+		viet(KHOA_DONG_Y, $state.snapshot(this.dongY));
+		this.ghi({ buoc: 'dong-y', su_kien: 'dong-y', ghi_chu: `phieu=${p.phien_ban_phieu};y=${p.cac_y}` });
+		void this.guiDongY();
+	}
+
+	/** Gui phieu dong y sang Apps Script RIENG (Sheet dong y). Gui xong -> xoa khoi may (ten khong o lai may). */
+	async guiDongY() {
+		if (!this.apiDongY || this.dangGuiDongY || !this.dongY.length || (typeof navigator !== 'undefined' && navigator.onLine === false)) return;
+		this.dangGuiDongY = true;
+		try {
+			while (this.dongY.length) {
+				const p = this.dongY[0];
+				const r = await fetch(this.apiDongY, { method: 'POST', body: JSON.stringify({ dong_y: p }) });
+				const j = (await r.json().catch(() => ({}))) as { ok?: boolean; loi?: string };
+				if (!r.ok || !j.ok) throw new Error(j.loi || `HTTP ${r.status}`);
+				this.dongY = this.dongY.slice(1);
+				viet(KHOA_DONG_Y, $state.snapshot(this.dongY));
+			}
+			this.loiGuiDongY = null;
+		} catch (e) {
+			this.loiGuiDongY = String((e as Error)?.message ?? e);
+		} finally {
+			this.dangGuiDongY = false;
+		}
+	}
+
+	/** Tai phieu dong y chua gui (JSON, CO TEN) — chi dung khi khong gui duoc len Sheet. */
+	jsonDongY(): string {
+		return JSON.stringify(this.dongY, null, 1);
 	}
 
 	sangBuoc(buoc: Buoc, { hetGio = null }: { hetGio?: number | null } = {}) {
@@ -150,6 +238,7 @@ class Kho {
 			nhom: p ? `G${p.nhom}` : '',
 			may: p?.may ?? this.may,
 			phien: p?.id ?? '',
+			phien_ban: PHIEN_BAN,
 			...d
 		};
 		if (typeof dong.tu_i === 'number' && dong.tu === undefined) dong.tu = NHAN[dong.tu_i];

@@ -1,16 +1,42 @@
 <!--
-	3 cau thang 1–7 sau moi bo. Thang to mau do (1) -> vang (4) -> xanh (7) cho de hieu;
+	Cau hoi thang 1–7: 3 cau sau moi bo (truyen `luot`) hoac UMUX-Lite cuoi buoi (truyen `cau`,
+	`buoc`, `tieuDe`, `cauMo`). Thang to mau do (1) -> vang (4) -> xanh (7) cho de hieu;
 	moi cau co dong giai thich nho. Tra loi du ca 3 moi di tiep.
 -->
 <script lang="ts">
-	import { CAU_HOI } from '../cau-hinh';
+	import { untrack } from 'svelte';
+	import { CAU_HOI, type Cau } from '../cau-hinh';
 	import { kho } from '../kho.svelte';
 	import type { LuotHoc } from '../logic';
 	import { NHAN } from '$lib/loi/tu-vung';
 	import ArrowRight from '@lucide/svelte/icons/arrow-right';
 
-	let { luot, onXong }: { luot: LuotHoc; onXong: () => void } = $props();
-	let diem = $state<(number | null)[]>(CAU_HOI.map(() => null));
+	let {
+		luot = null,
+		cau = CAU_HOI,
+		buoc = luot ? (luot.lan === 1 ? 'hoi-1' : 'hoi-2') : 'danh-gia',
+		suKien = luot ? 'cau-hoi' : 'umux-lite',
+		tieuDe = 'Bạn thấy phần học vừa rồi thế nào?',
+		nhanNho = luot ? `Sau phần học ${luot.lan}/2` : 'Câu hỏi cuối',
+		moTa = '',
+		cauMo = '',
+		onXong
+	}: {
+		luot?: LuotHoc | null;
+		cau?: Cau[];
+		buoc?: string;
+		suKien?: string;
+		tieuDe?: string;
+		nhanNho?: string;
+		moTa?: string;
+		/** cau hoi mo (khong bat buoc), rong = khong hien */
+		cauMo?: string;
+		onXong: () => void;
+	} = $props();
+	const CAU = $derived(cau);
+	// so cau co dinh trong mot man hinh (component duoc tao lai moi buoc)
+	let diem = $state<(number | null)[]>(untrack(() => cau.map(() => null)));
+	let traLoiMo = $state('');
 	const du = $derived(diem.every((x) => x !== null));
 	const conLai = $derived(diem.filter((x) => x === null).length);
 
@@ -36,27 +62,28 @@
 
 	function gui() {
 		if (!du) return;
-		CAU_HOI.forEach((c, j) =>
+		CAU.forEach((c, j) =>
 			kho.ghi({
-				buoc: luot.lan === 1 ? 'hoi-1' : 'hoi-2',
-				su_kien: 'cau-hoi',
-				lan: luot.lan,
-				bo: luot.bo,
-				dieu_kien: luot.dk,
+				buoc,
+				su_kien: suKien,
+				lan: luot?.lan ?? null,
+				bo: luot?.bo ?? null,
+				dieu_kien: luot?.dk ?? null,
 				cau: `Q${j + 1}: ${c.cau}`,
 				diem: diem[j]
 			})
 		);
+		if (cauMo && traLoiMo.trim()) kho.ghi({ buoc, su_kien: 'gop-y', cau: cauMo, ghi_chu: traLoiMo.trim().slice(0, 480) });
 		onXong();
 	}
 </script>
 
 <section class="the bai">
-	<p class="nhan-nho">Sau phần học {luot.lan}/2</p>
-	<h1>Bạn thấy phần học vừa rồi thế nào?</h1>
+	<p class="nhan-nho">{nhanNho}</p>
+	<h1>{tieuDe}</h1>
 	<p class="phu">
-		Phần học vừa rồi gồm 4 từ: <b>{luot.tu.map((i) => NHAN[i]).join(', ')}</b>. Với mỗi câu, chọn một ô theo cảm nhận
-		thật của bạn. Không có đáp án đúng sai, và câu trả lời không ảnh hưởng gì tới bạn.
+		{#if luot}Phần học vừa rồi gồm {luot.tu.length} từ: <b>{luot.tu.map((i) => NHAN[i]).join(', ')}</b>.{:else}{moTa}{/if}
+		Với mỗi câu, chọn một ô theo cảm nhận thật của bạn. Không có đáp án đúng sai, và câu trả lời không ảnh hưởng gì tới bạn.
 	</p>
 
 	<div class="chu-giai" aria-hidden="true">
@@ -65,7 +92,7 @@
 		<span>7 · Hoàn toàn đồng ý</span>
 	</div>
 
-	{#each CAU_HOI as c, j (c.cau)}
+	{#each CAU as c, j (c.cau)}
 		<fieldset class:da-chon={diem[j] !== null}>
 			<legend>
 				<span class="so">{j + 1}</span>
@@ -86,6 +113,13 @@
 		</fieldset>
 	{/each}
 
+	{#if cauMo}
+		<label class="cau-mo">
+			<b>{cauMo}</b>
+			<textarea bind:value={traLoiMo} rows="3" maxlength="480" data-testid="cau-mo"></textarea>
+		</label>
+	{/if}
+
 	<div class="cuoi">
 		{#if !du}<span class="con-lai">Còn {conLai} câu chưa chọn</span>{/if}
 		<button class="nut" disabled={!du} onclick={gui}>Tiếp tục <ArrowRight size={18} /></button>
@@ -105,6 +139,20 @@
 	}
 	.phu {
 		color: var(--chu-phu);
+	}
+	.cau-mo {
+		display: grid;
+		gap: 6px;
+	}
+	.cau-mo textarea {
+		width: 100%;
+		box-sizing: border-box;
+		padding: 10px 12px;
+		border-radius: var(--bo-nho);
+		border: 2px solid var(--vien);
+		background: var(--the);
+		color: var(--chu);
+		font: inherit;
 	}
 	.phu b {
 		color: var(--chu);

@@ -41,8 +41,8 @@
 		</ol>
 		<p>Thử ngay: giơ tay, vẫy chào camera, rồi hạ tay xuống.</p>
 		<p class="phu">
-			Hôm nay bạn sẽ làm một bài nhỏ, học 2 phần, mỗi phần 4 từ trong 5 phút, rồi làm bài cuối. Hình ảnh camera chỉ xử lý
-			trên máy này, không lưu và không gửi đi đâu.
+			Hôm nay bạn sẽ làm một bài nhỏ, học 2 phần, mỗi phần 6 từ trong tối đa 5 phút, nghỉ 2 phút rồi làm bài cuối. Hình ảnh
+			camera chỉ xử lý trên máy này, không lưu và không gửi đi đâu; web chỉ ghi toạ độ khung xương khi bạn ký.
 		</p>
 		<div class="ket" aria-live="polite">
 			{#if soLan > 0}

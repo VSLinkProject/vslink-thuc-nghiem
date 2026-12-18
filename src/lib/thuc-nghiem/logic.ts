@@ -1,23 +1,24 @@
 // Phan thuan (khong phu thuoc trinh duyet / SvelteKit): doc ma, chia nhom, tron co hat
 // giong, tao dap an, dong du lieu, CSV. Unit test o tests/unit/thuc-nghiem.test.ts.
-import { BO_TU, KE_HOACH, type DieuKien, type MaBo, type Nhom } from './cau-hinh';
+import { BO_TU, CAP_NHAM, KE_HOACH, SO_DAP_AN, type DieuKien, type MaBo, type Nhom } from './cau-hinh';
 
 export type Ma = {
 	ma: string;
-	/** F = chinh thuc, T = chay thu (du lieu van ghi nhung danh dau de loai khi phan tich) */
-	loai: 'F' | 'T';
+	/** P = chinh thuc (TN2), T = chay thu (du lieu van ghi nhung danh dau de loai khi phan tich).
+	 *  Ma F cua dot thang 10 KHONG dung lai. */
+	loai: 'P' | 'T';
 	so: number;
 	nhom: Nhom;
 };
 
-/** "f7", "F07", " F007 " -> F07. Sai dinh dang -> null. */
+/** "p7", "P07", " P007 " -> P007. Sai dinh dang (ke ca ma F cu) -> null. Nhom = (so − 1) mod 4 + 1. */
 export function docMa(vao: string): Ma | null {
-	const m = /^\s*([FfTt])\s*0*(\d{1,3})\s*$/.exec(vao);
+	const m = /^\s*([PpTt])\s*0*(\d{1,3})\s*$/.exec(vao);
 	if (!m) return null;
 	const so = Number(m[2]);
 	if (so < 1 || so > 999) return null;
-	const loai = m[1].toUpperCase() as 'F' | 'T';
-	return { ma: `${loai}${String(so).padStart(2, '0')}`, loai, so, nhom: (((so - 1) % 4) + 1) as Nhom };
+	const loai = m[1].toUpperCase() as 'P' | 'T';
+	return { ma: `${loai}${String(so).padStart(3, '0')}`, loai, so, nhom: (((so - 1) % 4) + 1) as Nhom };
 }
 
 export type LuotHoc = { lan: 1 | 2; bo: MaBo; dk: DieuKien; tu: number[] };
@@ -62,16 +63,27 @@ export function tron<T>(ds: T[], r: () => number): T[] {
 
 export type PhanBai = 'truoc' | 'sau' | 'ky-lai';
 
-/** 8 tu cua hai bo, thu tu tron theo ma + phan bai (bai truoc va bai sau khac thu tu). */
+export const TAT_CA_TU = [...BO_TU.A, ...BO_TU.B];
+
+/** 12 tu cua hai bo, thu tu tron theo ma + phan bai (bai truoc va bai sau khac thu tu). */
 export function thuTuTu(ma: string, phan: PhanBai): number[] {
-	return tron([...BO_TU.A, ...BO_TU.B], ngauNhien(`${ma}|${phan}`));
+	return tron(TAT_CA_TU, ngauNhien(`${ma}|${phan}`));
 }
 
-/** 4 dap an: tu dung + 3 tu khac trong 8 tu (de khong doan duoc nho la tu chua gap). */
+/** Cac tu de nham voi `tu` (theo CAP_NHAM). */
+export function tuDeNham(tu: number): number[] {
+	return CAP_NHAM.flatMap(([a, b]) => (a === tu ? [b] : b === tu ? [a] : []));
+}
+
+/**
+ * SO_DAP_AN dap an, deu trong 12 tu (khong doan duoc nho la tu chua gap):
+ * tu dung + 1 tu de nham (neu co, chon theo hat giong) + cac tu khac, tron vi tri.
+ */
 export function dapAn(ma: string, phan: PhanBai, tu: number): number[] {
 	const r = ngauNhien(`${ma}|${phan}|${tu}`);
-	const khac = tron([...BO_TU.A, ...BO_TU.B].filter((x) => x !== tu), r).slice(0, 3);
-	return tron([tu, ...khac], r);
+	const nham = tron(tuDeNham(tu), r).slice(0, 1);
+	const khac = tron(TAT_CA_TU.filter((x) => x !== tu && !nham.includes(x)), r).slice(0, SO_DAP_AN - 1 - nham.length);
+	return tron([tu, ...nham, ...khac], r);
 }
 
 // ---- Dong du lieu (moi su kien mot dong, cot co dinh de Google Sheet / CSV giu thu tu) ----
@@ -103,7 +115,12 @@ export const COT = [
 	'ms',
 	'thoi_luong',
 	'fps',
-	'ghi_chu'
+	'ghi_chu',
+	// TN2: them o CUOI de Sheet cu khong lech cot
+	'tre_ms',
+	'tre_bo_phan_ms',
+	'thay_tay',
+	'phien_ban'
 ] as const;
 export type Cot = (typeof COT)[number];
 export type Dong = Partial<Record<Cot, string | number | boolean | null>> & { id: string };

@@ -1,6 +1,6 @@
 <!--
-	Bai nhan dien: xem 8 video ky hieu (2 bo tu, tron theo ma), chon nghia trong 4 dap an
-	hoac "Mình không biết". Chon xong khong doi duoc, khong bao dung / sai.
+	Bai nhan biet: xem 12 video ky hieu (2 bo tu, tron theo ma), chon nghia trong SO_DAP_AN dap an
+	(tu dung + tu de nham + tu khac, deu trong 12 tu) hoac "Mình không biết". Chon xong khong doi duoc, khong bao dung / sai.
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';

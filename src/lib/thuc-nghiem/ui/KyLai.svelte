@@ -8,7 +8,7 @@
 	import KhungCamera from '$lib/thanh-phan/KhungCamera.svelte';
 	import { PhienCamera } from '$lib/loi/camera.svelte';
 	import type { KhungVao } from '$lib/loi/cat-doan';
-	import { topK, xepHang } from '$lib/loi/danh-gia';
+	import { doChatLuong, topK, xepHang } from '$lib/loi/danh-gia';
 	import { LOI_BO } from '$lib/loi/dinh-dang';
 	import { chayMoHinh } from '$lib/loi/mo-hinh';
 	import { noiSuy } from '$lib/loi/lay-mau';
@@ -34,7 +34,10 @@
 	const phien = new PhienCamera({
 		onBatDau: () => (thongBao = null),
 		onDoan: (khung, t) => cham(khung, t),
-		onBo: (lyDo) => (thongBao = LOI_BO[lyDo])
+		onBo: (lyDo, t) => {
+			thongBao = LOI_BO[lyDo];
+			kho.ghi({ buoc: 'ky-lai', su_kien: 'bi-bo', bo: boCuaTu(tu), tu_i: tu, thoi_luong: Math.round(t * 100) / 100, ghi_chu: lyDo });
+		}
 	});
 
 	$effect(() => {
@@ -52,6 +55,11 @@
 		});
 	});
 	onMount(() => () => clearTimeout(henBoQua));
+
+	function thayTay(khung: KhungVao[], thoiLuong: number) {
+		const c = doChatLuong(khung.map((x) => x.kp), thoiLuong);
+		return Math.round(Math.max(c.tiLeTayTrai, c.tiLeTayPhai) * 1000) / 1000;
+	}
 
 	async function cham(khung: KhungVao[], thoiLuong: number) {
 		const myId = id;
@@ -76,6 +84,7 @@
 			tu_doan: probs ? topK(probs, NHAN, 1)[0].tu : null,
 			thoi_luong: Math.round(thoiLuong * 100) / 100,
 			fps: Math.round(phien.fps),
+			thay_tay: thayTay(khung, thoiLuong),
 			ghi_chu: probs ? '' : 'loi-mo-hinh'
 		});
 		void kho.ghiKp(idDong, khung, muc); // W5: keypoint tho, gan voi dong vua ghi

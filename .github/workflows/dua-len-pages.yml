@@ -37,12 +37,13 @@ jobs:
       - name: Tai 8 video mau cua thuc nghiem (khong dua len git)
         run: node scripts/tai-video.mjs
 
-      - name: Ghi link Google Sheet nhan du lieu (bien GHI_API cua repo, neu co)
-        if: ${{ vars.GHI_API != '' }}
+      - name: Ghi link Google Sheet (bien GHI_API, DONG_Y_API cua repo, neu co) — giu cac khoa khac
+        if: ${{ vars.GHI_API != '' || vars.DONG_Y_API != '' }}
         env:
           GHI_API: ${{ vars.GHI_API }}
+          DONG_Y_API: ${{ vars.DONG_Y_API }}
         run: |
-          node -e "require('fs').writeFileSync('static/cau-hinh.json', JSON.stringify({ meo_api: '', ghi_api: process.env.GHI_API }, null, 2) + '\n')"
+          node -e "const fs=require('fs');const c=JSON.parse(fs.readFileSync('static/cau-hinh.json','utf8'));if(process.env.GHI_API)c.ghi_api=process.env.GHI_API;if(process.env.DONG_Y_API)c.dong_y_api=process.env.DONG_Y_API;fs.writeFileSync('static/cau-hinh.json',JSON.stringify(c,null,2)+'\n')"
           cat static/cau-hinh.json
 
       - name: Kiem thu don vi

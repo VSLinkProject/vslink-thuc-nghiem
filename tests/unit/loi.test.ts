@@ -92,12 +92,20 @@ describe('cat doan', () => {
 		const d = suKien[1] as Extract<SuKien, { loai: 'doan' }>;
 		expect(d.lyDo).toBe('ha-tay');
 		expect(d.thoiLuong).toBeGreaterThan(1.3);
-		expect(d.thoiLuong).toBeLessThan(1.9);
+		expect(d.thoiLuong).toBeLessThan(2.05); // 1,5 s ky + dem truoc 0,25 + duoi giayDuoi 0,25
 	});
 	it('khong phu thuoc toc do khung hinh (10 vs 30 hinh/giay)', () => {
 		const a = chay([nghi, ky(1.5), haTay], 10).suKien.find((s) => s.loai === 'doan') as { thoiLuong: number };
 		const b = chay([nghi, ky(1.5), haTay], 30).suKien.find((s) => s.loai === 'doan') as { thoiLuong: number };
 		expect(Math.abs(a.thoiLuong - b.thoiLuong)).toBeLessThan(0.25);
+	});
+	it('cong chat luong W4: ca doan < giayDoanToiThieu -> bo, du da qua cac luat cu', () => {
+		// tat cac luat cu de chi con luat W4 quyet dinh
+		const cu = { giayToiThieu: 0, giayDong: 0, khungToiThieu: 1 };
+		const bo = chay([nghi, ky(0.4), haTay], 30, new CatDoan({ ...cu, giayDoanToiThieu: 2 })).suKien.at(-1);
+		expect(bo).toMatchObject({ loai: 'bo', lyDo: 'qua-ngan' });
+		const giu = chay([nghi, ky(0.4), haTay], 30, new CatDoan({ ...cu, giayDoanToiThieu: 0.5 })).suKien.at(-1);
+		expect(giu).toMatchObject({ loai: 'doan' });
 	});
 	it('ky qua ngan -> bo, bao ly do', () => {
 		const { suKien } = chay([nghi, ky(0.2), haTay], 30);
@@ -116,7 +124,7 @@ describe('cat doan', () => {
 		const { suKien } = chay([nghi, ky(1.2), dung], 30);
 		const d = suKien.find((s) => s.loai === 'doan') as Extract<SuKien, { loai: 'doan' }>;
 		expect(d.lyDo).toBe('dung-yen');
-		expect(d.thoiLuong).toBeLessThan(1.7); // duoi 0,55 giay dung yen da bi cat
+		expect(d.thoiLuong).toBeLessThan(1.85); // 0,55 s dung yen bi cat, chi giu giayDuoi 0,25 s
 	});
 	it('mat nguoi giua chung -> cat doan', () => {
 		const mat = { giay: 1, tuThe: () => ({ nguoi: false }) };

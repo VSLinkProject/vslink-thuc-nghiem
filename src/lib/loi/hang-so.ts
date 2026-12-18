@@ -19,11 +19,15 @@ export const CAT_DOAN = {
 	giayHa: 0.2, // tay ha bao lau thi het ky hieu
 	giayMat: 0.6, // mat dau nguoi bao lau thi cat doan
 	giayToiThieu: 0.45, // doan ngan hon: bo
+	// Cong chat luong W4 (12/12/2026): CA DOAN (tinh ca dem truoc + duoi) ngan hon muc nay -> bo, bao ky lai.
+	// Test VSL400 cat kieu web (9.227 video): doan < 0,8 s chiem 0,8% va mo hinh chi dung 49%
+	// (doan >= 0,8 s: 88%). 0,8-1,0 s dung 72% -> khong chan (chan 4,2% de doi lay +1 diem la qua tay).
+	giayDoanToiThieu: 0.8,
 	giayDong: 0.35, // trong doan phai co ngan nay giay cu dong that
 	giayToiDa: 6.0, // tran an toan
 	giayNghi: 0.8, // nghi sau khi cham
 	giayDemTruoc: 0.25, // giu san truoc luc kich hoat (may chi biet da bat dau khi da thay dong)
-	giayDuoi: 0.1, // chua lai sau cu dong cuoi cung
+	giayDuoi: 0.25, // chua lai sau cu dong cuoi cung. 0,1 -> 0,25 (11/12/2026): cac khung nay da co san luc may biet ky xong, nguoi dung khong cho them; +0,7 diem (FPS 30) / +1,1 (FPS 25) tren test VSL400 cat kieu web (W3b)
 	khungToiThieu: 5,
 	fpsCanhBao: 6 // duoi muc nay: bao may cham, goi y tai video len
 } as const;
@@ -40,3 +44,29 @@ export const DANH_GIA = {
 	xacSuatToiThieu: 0.02,
 	tayVangNhieu: 0.4 // mat dau tay tren 40 % so khung -> canh bao ghi hinh
 } as const;
+
+// W8 cach B (so-sanh-b.ts): khoang cach khung xuong minh <-> mau, chia cho p90 cua cac lan
+// mo hinh nhan DUNG o test VSL400 (notebook W8, 11/12/2026, 9.086 video) -> "ti so".
+export const NGUONG_B = {
+	tayTrai: 0.5522,
+	tayPhai: 0.5667,
+	canhTay: 0.0678,
+	dau: 0.1261,
+	giua: 0.1576,
+	cuoi: 0.1444
+} as const;
+
+// Muc to mau theo ti so B — hieu chinh 12/12/2026 tren 93 lan ky co nhan (1 nguoi, 5 tu,
+// trang /kiem-tra/hieu-chinh): 24 dung, 9 sai tay trai, 14 sai tay phai, 19 sai vi tri,
+// 10 sai chuyen dong, 17 tu khac. Chon de lan ky dung gan nhu khong bi to:
+//   canhTay: AUC 0,96 (sai vi tri) · vang > 1,2 (dung 4%, bat 89%) · do > 1,6 (dung 0%, bat 63%)
+//   giua:    AUC 0,98 (sai chuyen dong) · vang > 1,1 (dung 0%, bat 80%) · do > 1,4
+//   cuoi:    AUC 0,86 · vang > 1,3 (dung 0%, bat 40%) · do > 1,6
+// KHONG dung B cho: tayTrai / tayPhai (ti so lan sai van < 1,1 -> chi dung A),
+//                   dau (lan ky dung cung hay > 1,5: 37% -> chi dung A).
+// Han che: nguong chon tren chinh du lieu nay (1 nguoi) -> can kiem lai o thuc nghiem B.
+export const MUC_B: Partial<Record<keyof typeof NGUONG_B, { vang: number; do: number }>> = {
+	canhTay: { vang: 1.2, do: 1.6 },
+	giua: { vang: 1.1, do: 1.4 },
+	cuoi: { vang: 1.3, do: 1.6 }
+};

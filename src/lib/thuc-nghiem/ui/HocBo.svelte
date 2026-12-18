@@ -1,13 +1,16 @@
 <!--
-	Hoc mot bo 4 tu, toi da THOI_GIAN.hoc giay (het gio tu chuyen buoc). Sau THOI_GIAN.som
-	giay va khi da ky thu ca 4 tu, nguoi hoc duoc bam "Minh hoc xong roi" de sang som
+	Hoc mot bo 6 tu, toi da THOI_GIAN.hoc giay (het gio tu chuyen buoc). Sau THOI_GIAN.som
+	giay va khi da ky thu ca 6 tu, nguoi hoc duoc bam "Minh hoc xong roi" de sang som
 	(bam 2 lan de tranh bam nham). Thoi gian hoc that duoc ghi (su_kien ket-thuc-hoc).
 	Hai dieu kien dung CHUNG trang nay, chi khac phan hoi:
-	  co-phan-hoi    : cham Dung / Gan dung / Chua dung + bo phan khac mau + loi Meo soan san
+	  co-phan-hoi    : cham Dung / Gan dung / Chua dung + am bao + bo phan khac mau + loi Meo
+	                   soan san + "Xem lai: ban va mau" (giong trang Hoc cua web chinh, W9)
 	  khong-phan-hoi : van bat camera tu tap, mo hinh van chay ngam de GHI so lieu, nhung
 	                   khong hien gi ve dung / sai.
 	Loi Meo chi dung loi soan san (khong goi Gemini): moi nguoi nhan cung mot kieu phan hoi,
-	khong phu thuoc mang.
+	khong phu thuoc mang. Cham 2 buoc nhu web chinh: ban goc (~28 ms) -> bao dung/sai ngay;
+	6 ban che bot -> bo phan. Ghi do tre (tre_ms: tu khung cuoi cua lan ky den luc ket luan
+	hien len man hinh; tre_bo_phan_ms: den luc hien bo phan), ty le khung thay tay, lan bi bo.
 -->
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
@@ -18,6 +21,10 @@
 	import { PhienCamera } from '$lib/loi/camera.svelte';
 	import type { KhungVao } from '$lib/loi/cat-doan';
 	import { danhGia, doChatLuong, taoBatchCheBot, type DuKien } from '$lib/loi/danh-gia';
+	import { amThanh } from '$lib/loi/am-thanh.svelte';
+	import { napKhungMau, type KhungMau } from '$lib/loi/khung-mau';
+	import SoSanhSongSong from '$lib/thanh-phan/SoSanhSongSong.svelte';
+	import Columns2 from '@lucide/svelte/icons/columns-2';
 	import { LOI_BO, phanTram } from '$lib/loi/dinh-dang';
 	import { chayMoHinh } from '$lib/loi/mo-hinh';
 	import { noiSuy } from '$lib/loi/lay-mau';
@@ -48,12 +55,12 @@
 	let k = $state(0);
 	const tu = $derived(luot.tu[k]);
 
-	type KetQua = { id: number; duKien: DuKien; cau: string };
+	type KetQua = { id: number; duKien: DuKien; cau: string; dangPhanTich: boolean; goc60: Float32Array; giay: number };
 	let ketQua = $state<KetQua | null>(null);
 	let thongBao = $state<string | null>(null);
 	let loiCham = $state<string | null>(null);
 	/** so lan ky / so lan dung theo tu (de ghi tong ket) */
-	const dem = $state<Record<number, { ky: number; dung: number; mo: number }>>({});
+	const dem = $state<Record<number, { ky: number; dung: number; mo: number; bo: number }>>({});
 	let soLanKyTuNay = $state(0);
 	let id = 0;
 	let daXong = false;
@@ -73,13 +80,34 @@
 	onMount(() => {
 		napVideoThucNghiem().then((v) => (video = v));
 		if (!kho.phien!.hetGio) kho.datHetGio(Date.now() + thoiGian * 1000);
-		for (const i of luot.tu) dem[i] ??= { ky: 0, dung: 0, mo: 0 };
+		for (const i of luot.tu) dem[i] ??= { ky: 0, dung: 0, mo: 0, bo: 0 };
+		if (coPhanHoi) amThanh.khoiTao();
+	});
+
+	// khung xuong mau cua tu dang hoc (cho "Xem lai: ban va mau")
+	let khungMauTu = $state<KhungMau | null>(null);
+	let moSoSanh = $state(false);
+	$effect(() => {
+		const i = tu;
+		khungMauTu = null;
+		if (!coPhanHoi) return;
+		napKhungMau(i).then((km) => {
+			if (tu === i) khungMauTu = km;
+		});
+	});
+	$effect(() => {
+		void ketQua?.id; // lan ky moi -> dong bang so sanh
+		moSoSanh = false;
 	});
 
 	const phien = new PhienCamera({
 		onBatDau: () => (thongBao = null),
 		onDoan: (khung, t) => cham(khung, t),
-		onBo: (lyDo) => (thongBao = LOI_BO[lyDo])
+		onBo: (lyDo, t) => {
+			thongBao = LOI_BO[lyDo];
+			(dem[tu] ??= { ky: 0, dung: 0, mo: 0, bo: 0 }).bo++;
+			kho.ghi({ buoc, su_kien: 'bi-bo', lan: luot.lan, bo: luot.bo, dieu_kien: luot.dk, tu_i: tu, thoi_luong: Math.round(t * 100) / 100, ghi_chu: lyDo });
+		}
 	});
 
 	function chonTu(j: number) {
@@ -95,49 +123,96 @@
 			loiCham = null;
 			soLanKyTuNay = 0;
 			phien.datLai();
-			dem[i] ??= { ky: 0, dung: 0, mo: 0 };
+			dem[i] ??= { ky: 0, dung: 0, mo: 0, bo: 0 };
 			dem[i].mo++;
 			kho.ghi({ buoc, su_kien: 'mo-tu', lan: luot.lan, bo: luot.bo, dieu_kien: luot.dk, tu_i: i });
 		});
 	});
 
+	/** cho trinh duyet ve xong ket qua roi moi tinh gio (do tre nguoi dung thay that) */
+	const sauKhiVe = () => new Promise<number>((r) => requestAnimationFrame(() => setTimeout(() => r(performance.now()), 0)));
+
 	async function cham(khung: KhungVao[], thoiLuong: number) {
 		const myId = ++id;
 		const muc = tu;
+		const tVao = performance.now();
+		const tKhungCuoi = khung.length ? khung[khung.length - 1].t * 1000 : tVao;
 		const kp = khung.map((x) => x.kp);
-		let probs: Float32Array;
+		const chatLuong = doChatLuong(kp, thoiLuong);
+		const lo7 = taoBatchCheBot(noiSuy(khung));
+		const moi = lo7.length / 7;
+		// 1) ban goc -> dung / sai ngay
+		let p0: Float32Array;
 		try {
-			probs = await chayMoHinh(taoBatchCheBot(noiSuy(khung)));
+			p0 = await chayMoHinh(lo7.slice(0, moi));
 		} catch (e) {
 			console.error(e);
 			loiCham = 'Chưa chạy được bộ nhận dạng. Báo người hướng dẫn nhé.';
+			kho.ghi({ buoc, su_kien: 'loi-mo-hinh', lan: luot.lan, bo: luot.bo, dieu_kien: luot.dk, tu_i: muc, ghi_chu: String((e as Error)?.message ?? e).slice(0, 200) });
 			return;
 		}
 		if (myId !== id || muc !== tu || daXong) return;
-		const d = danhGia(probs, muc, NHAN, doChatLuong(kp, thoiLuong));
+		const tam = new Float32Array(7 * p0.length);
+		for (let b = 0; b < 7; b++) tam.set(p0, b * p0.length);
+		const d0 = danhGia(tam, muc, NHAN, chatLuong);
 		dem[muc].ky++;
-		if (d.mucDo === 'dung') dem[muc].dung++;
+		if (d0.mucDo === 'dung') dem[muc].dung++;
 		soLanKyTuNay++;
-		const idDong = kho.ghi({
+		const goc60 = lo7.slice(0, moi);
+		if (coPhanHoi) {
+			ketQua = { id: myId, duKien: d0, cau: cauMeoMau(d0), dangPhanTich: true, goc60, giay: thoiLuong };
+			amThanh.phatAmBao(d0.mucDo);
+		}
+		thongBao = null;
+		loiCham = null;
+		const tVe = await sauKhiVe();
+		const thayTay = Math.round(Math.max(chatLuong.tiLeTayTrai, chatLuong.tiLeTayPhai) * 1000) / 1000;
+		const tay = `trai=${chatLuong.tiLeTayTrai.toFixed(2)};phai=${chatLuong.tiLeTayPhai.toFixed(2)}`;
+		const dong = {
 			buoc,
 			su_kien: 'ky',
 			lan: luot.lan,
 			bo: luot.bo,
 			dieu_kien: luot.dk,
 			tu_i: muc,
-			hang: d.xepHang,
-			p: Math.round(d.xacSuat * 1000) / 1000,
-			top1: d.xepHang === 1,
-			top5: d.xepHang <= 5,
-			tu_doan: d.tuDoan,
+			hang: d0.xepHang,
+			p: Math.round(d0.xacSuat * 1000) / 1000,
+			top1: d0.xepHang === 1,
+			top5: d0.xepHang <= 5,
+			tu_doan: d0.tuDoan,
 			thoi_luong: Math.round(thoiLuong * 100) / 100,
 			fps: Math.round(phien.fps),
-			ghi_chu: coPhanHoi ? `bo_phan=${JSON.stringify(d.boPhan)};giai_doan=${d.giaiDoanLechNhat ?? ''}` : ''
+			thay_tay: thayTay,
+			tre_ms: Math.round(tVe - tKhungCuoi)
+		};
+		// khong phan hoi: khong hien gi nen khong can 6 ban che bot, ghi luon
+		if (!coPhanHoi) {
+			const idDong = kho.ghi({ ...dong, ghi_chu: `xu_ly_ms=${Math.round(tVe - tVao)};${tay}` });
+			void kho.ghiKp(idDong, khung, muc);
+			return;
+		}
+		// 2) 6 ban che bot -> tung bo phan
+		let duKien = d0;
+		let tBoPhan: number | null = null;
+		try {
+			const p6 = await chayMoHinh(lo7.slice(moi));
+			const probs = new Float32Array(7 * p0.length);
+			probs.set(p0);
+			probs.set(p6, p0.length);
+			duKien = danhGia(probs, muc, NHAN, chatLuong);
+		} catch (e) {
+			console.error(e);
+		}
+		if (myId === id && muc === tu && !daXong) {
+			ketQua = { id: myId, duKien, cau: cauMeoMau(duKien), dangPhanTich: false, goc60, giay: thoiLuong };
+			tBoPhan = await sauKhiVe();
+		}
+		const idDong = kho.ghi({
+			...dong,
+			tre_bo_phan_ms: tBoPhan === null ? null : Math.round(tBoPhan - tKhungCuoi),
+			ghi_chu: `bo_phan=${JSON.stringify(duKien.boPhan)};giai_doan=${duKien.giaiDoanLechNhat ?? ''};xu_ly_ms=${Math.round(tVe - tVao)};${tay}`
 		});
-		void kho.ghiKp(idDong, khung, muc); // W5: keypoint tho, gan voi dong vua ghi
-		ketQua = { id: myId, duKien: d, cau: cauMeoMau(d) };
-		thongBao = null;
-		loiCham = null;
+		void kho.ghiKp(idDong, khung, muc); // keypoint tho, gan voi dong vua ghi
 	}
 
 	function xongSom() {
@@ -168,7 +243,7 @@
 			ghi_chu: `cach=${cach}`
 		});
 		for (const i of luot.tu) {
-			const x = dem[i] ?? { ky: 0, dung: 0, mo: 0 };
+			const x = dem[i] ?? { ky: 0, dung: 0, mo: 0, bo: 0 };
 			kho.ghi({
 				buoc,
 				su_kien: 'tong-ket-tu',
@@ -176,7 +251,7 @@
 				bo: luot.bo,
 				dieu_kien: luot.dk,
 				tu_i: i,
-				ghi_chu: `so_lan_ky=${x.ky};so_lan_dung=${x.dung};so_lan_mo=${x.mo}`
+				ghi_chu: `so_lan_ky=${x.ky};so_lan_dung=${x.dung};so_lan_mo=${x.mo};so_lan_bi_bo=${x.bo}`
 			});
 		}
 		onXong();
@@ -188,7 +263,7 @@
 <div class="dau">
 	<div>
 		<p class="nhan-nho">Phần học {luot.lan}/2 · {coPhanHoi ? 'Có Mèo chấm' : 'Tự tập theo video'}</p>
-		<h1>Học 4 từ</h1>
+		<h1>Học {luot.tu.length} từ</h1>
 	</div>
 	<div class="gio-xong">
 		<DongHo hetGio={kho.phien?.hetGio ?? Date.now() + thoiGian * 1000} {thoiGian} onHet={hetGio} />
@@ -198,14 +273,14 @@
 		</button>
 		{#if !duocXong}
 			<small class="vi-sao">
-				{#if chuaTap.length}Ký thử cả 4 từ trước đã (còn: {chuaTap.map((i) => NHAN[i]).join(', ')})
+				{#if chuaTap.length}Ký thử cả {luot.tu.length} từ trước đã (còn: {chuaTap.map((i) => NHAN[i]).join(', ')})
 				{:else}Mở nút sau {conCho} giây nữa{/if}
 			</small>
 		{/if}
 	</div>
 </div>
 
-<div class="tab-tu" role="tablist" aria-label="4 từ cần học">
+<div class="tab-tu" role="tablist" aria-label="{luot.tu.length} từ cần học">
 	{#each luot.tu as i, j (i)}
 		<button role="tab" aria-selected={k === j} onclick={() => chonTu(j)} data-testid="tab-tu">
 			{NHAN[i]}
@@ -247,8 +322,16 @@
 				{#if thongBao}<p class="canh-bao">{thongBao}</p>{/if}
 				<div>
 					<h3>Phần nào khác mẫu?</h3>
-					<BoPhan duKien={d} />
+					{#if ketQua.dangPhanTich}<p class="dang-phan-tich">Đang xem từng bộ phận…</p>{:else}<BoPhan duKien={d} />{/if}
 				</div>
+				{#if khungMauTu && !ketQua.dangPhanTich}
+					<button class="nut vien" aria-expanded={moSoSanh} onclick={() => (moSoSanh = !moSoSanh)} data-testid="xem-lai">
+						<Columns2 size={18} /> {moSoSanh ? 'Ẩn so sánh' : 'Xem lại: bạn và mẫu'}
+					</button>
+					{#if moSoSanh}
+						<SoSanhSongSong cuaMinh={ketQua.goc60} giayMinh={ketQua.giay} mau={khungMauTu} duKien={d} />
+					{/if}
+				{/if}
 			{:else}
 				<BongMeo tamTrang={thongBao ? 'boi-roi' : phien.pha === 'dang-ky' ? 'nghe' : 'cho'}>
 					<p>{thongBao ?? 'Xem video mẫu, rồi ký trước camera cho Mèo chấm nhé! Ký xong nhớ hạ tay xuống.'}</p>
@@ -261,7 +344,7 @@
 				{:else}Xem video mẫu, rồi tự ký theo trước camera. Ở phần này web không chấm.{/if}
 			</p>
 		{/if}
-		<p class="meo-nho">Bấm tên từ ở trên để chuyển từ. Tập đủ 4 từ, thấy ổn thì bấm “Mình học xong rồi”, hoặc học tới khi hết giờ.</p>
+		<p class="meo-nho">Bấm tên từ ở trên để chuyển từ. Tập đủ {luot.tu.length} từ, thấy ổn thì bấm “Mình học xong rồi”, hoặc học tới khi hết giờ.</p>
 	</section>
 </div>
 
@@ -333,6 +416,10 @@
 			grid-template-areas: 'cam mau' 'cam kq';
 			align-items: start;
 		}
+	}
+	.dang-phan-tich {
+		margin: 0;
+		color: var(--chu-phu);
 	}
 	.o-cam {
 		grid-area: cam;

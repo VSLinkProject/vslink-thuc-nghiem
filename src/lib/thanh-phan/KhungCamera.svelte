@@ -11,11 +11,12 @@
 	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
 	import { CAT_DOAN } from '$lib/loi/hang-so';
 	import { KIEU_VE } from '$lib/loi/ve';
+	import { t, laEn } from '$lib/ngon-ngu.svelte';
 
 	let {
 		phien,
 		giaLap = false,
-		goiY = 'Giơ tay lên và ký một từ nhé!',
+		goiY = undefined,
 		tuBat = false,
 		trungTinh = false,
 		children
@@ -23,9 +24,9 @@
 		phien: PhienCamera;
 		giaLap?: boolean;
 		goiY?: string;
-		/** tu bat camera khi hien (thuc nghiem: khong bat nguoi tham gia bam) */
+		/** thuc nghiem: tu bat camera khi hien, khong bat nguoi tham gia bam */
 		tuBat?: boolean;
-		/** loi trung tinh, khong nhac "Meo doan" (dieu kien khong phan hoi / bai kiem tra) */
+		/** thuc nghiem: loi trung tinh, khong nhac "Meo doan", khong hien Meo (dieu kien khong phan hoi / bai kiem tra) */
 		trungTinh?: boolean;
 		/** noi dung phu len day khung hinh (vi du: tu vua doan, ket luan) */
 		children?: Snippet;
@@ -40,11 +41,19 @@
 	const tienTrinh = $derived(Math.min(phien.thoiGianKy / 3, 1));
 
 	const LOI_PHA: Record<string, string> = $derived({
-		'dang-ky': 'Đang ký…',
-		'dang-cham': trungTinh ? 'Đang ghi lại…' : 'Mèo đang đoán…',
-		nghi: trungTinh ? 'Xong! Hạ tay, nghỉ chút' : 'Xong! Nghỉ chút nha'
+		'dang-ky': t('Đang ký…', 'Signing…'),
+		'dang-cham': trungTinh ? 'Đang ghi lại…' : t('Mèo đang đoán…', 'Mèo is guessing…'),
+		nghi: trungTinh ? 'Xong! Hạ tay, nghỉ chút' : t('Xong! Nghỉ chút nha', 'Done! Take a short break')
 	});
-	const loiPha = $derived(phien.pha === 'cho' ? (th?.coNguoi ? goiY : trungTinh ? 'Ngồi xa camera hơn chút để thấy cả hai vai và hai tay' : 'Ngồi xa camera hơn chút để Mèo thấy cả hai vai và hai tay') : LOI_PHA[phien.pha]);
+	const loiPha = $derived(
+		phien.pha === 'cho'
+			? th?.coNguoi
+				? (goiY ?? t('Giơ tay lên và ký một từ nhé!', 'Raise your hands and sign a word!'))
+				: trungTinh
+					? 'Ngồi xa camera hơn chút để thấy cả hai vai và hai tay'
+					: t('Ngồi xa camera hơn chút để Mèo thấy cả hai vai và hai tay', 'Sit a bit farther back so Mèo can see both shoulders and hands')
+			: LOI_PHA[phien.pha]
+	);
 
 	function bat() {
 		phien.batDau(video, canvas, { giaLap });
@@ -58,7 +67,7 @@
 </script>
 
 <div class="o-camera" class:cho-bat={!dangChay} style:aspect-ratio={tiLe} data-pha={phien.pha} data-trang-thai={phien.trangThai}>
-	<video bind:this={video} class:an={giaLap} muted playsinline aria-label="Hình từ camera của bạn (hiển thị kiểu gương)"></video>
+	<video bind:this={video} class:an={giaLap} muted playsinline aria-label={t('Hình từ camera của bạn (hiển thị kiểu gương)', 'Your camera view (mirrored)')}></video>
 	<canvas bind:this={canvas} class:gia-lap={giaLap}></canvas>
 
 	{#if dangChay}
@@ -73,7 +82,7 @@
 			{/if}
 			<span>{loiPha}</span>
 		</div>
-		<button class="nut-tat" onclick={() => phien.dung()} aria-label="Tắt camera"><CameraOff size={18} /></button>
+		<button class="nut-tat" onclick={() => phien.dung()} aria-label={t('Tắt camera', 'Turn off camera')}><CameraOff size={18} /></button>
 		{#if children}
 			<div class="lop-duoi">{@render children()}</div>
 		{/if}
@@ -81,39 +90,42 @@
 		<div class="lop-phu">
 			{#if phien.trangThai === 'tat'}
 				{#if !trungTinh}<Meo tamTrang="ngu" kichThuoc={96} />{/if}
-				<p>{trungTinh ? 'Camera đang tắt.' : 'Camera đang tắt. Mèo ngủ gật rồi…'}</p>
-				<button class="nut" onclick={bat}><Camera size={20} /> Bật camera</button>
-				<p class="nho">Hình ảnh chỉ xử lý trên máy bạn, không gửi đi đâu.</p>
+				<p>{t('Camera đang tắt. Mèo ngủ gật rồi…', 'Camera is off. Mèo is dozing…')}</p>
+				<button class="nut" onclick={bat}><Camera size={20} /> {t('Bật camera', 'Turn on camera')}</button>
+				<p class="nho">{t('Hình ảnh chỉ xử lý trên máy bạn, không gửi đi đâu.', 'Images are processed only on your device and never sent anywhere.')}</p>
 			{:else if phien.trangThai === 'dang-mo'}
 				{#if !trungTinh}<Meo tamTrang="nghe" kichThuoc={96} />{/if}
-				<p>Đang mở camera… Nếu trình duyệt hỏi, bấm <strong>Cho phép</strong> nhé.</p>
+				<p>{#if laEn()}Opening the camera… If your browser asks, click <strong>Allow</strong>.{:else}Đang mở camera… Nếu trình duyệt hỏi, bấm <strong>Cho phép</strong> nhé.{/if}</p>
 			{:else if phien.trangThai === 'dang-nap'}
 				{#if !trungTinh}<Meo tamTrang="suy-nghi" kichThuoc={96} />{/if}
-				<p>Đang tải bộ nhận dáng người… Lần đầu hơi lâu (vài chục giây nếu mạng chậm), lần sau nhanh thôi.</p>
+				<p>{t('Mèo đang tải bộ nhận dáng người… Lần đầu hơi lâu (vài chục giây nếu mạng chậm), lần sau nhanh thôi.', 'Mèo is loading the body tracker… The first time takes a while (tens of seconds on slow networks), then it is fast.')}</p>
 			{:else if phien.trangThai === 'loi'}
 				<Meo tamTrang="boi-roi" kichThuoc={96} />
 				<p class="loi">{phien.loi}</p>
-				<button class="nut" onclick={bat}><RotateCcw size={18} /> Thử lại</button>
+				<button class="nut" onclick={bat}><RotateCcw size={18} /> {t('Thử lại', 'Try again')}</button>
 			{/if}
 		</div>
 	{/if}
 </div>
 
-<div class="den" aria-label="Trạng thái nhận dạng">
-	<span class:bat={th?.coNguoi}><i></i>Thấy người</span>
-	<span class:bat={th?.coTayTrai} class="trai"><i></i>Tay trái</span>
-	<span class:bat={th?.coTayPhai} class="phai"><i></i>Tay phải</span>
-	<span class:bat={th?.tayNang}><i></i>Tay đang giơ</span>
-	{#if dangChay}<span class="fps">{Math.round(phien.fps)} hình/giây</span>{/if}
+<div class="den" aria-label={t('Trạng thái nhận dạng', 'Tracking status')}>
+	<span class:bat={th?.coNguoi}><i></i>{t('Thấy người', 'Body seen')}</span>
+	<span class:bat={th?.coTayTrai} class="trai"><i></i>{t('Tay trái', 'Left hand')}</span>
+	<span class:bat={th?.coTayPhai} class="phai"><i></i>{t('Tay phải', 'Right hand')}</span>
+	<span class:bat={th?.tayNang}><i></i>{t('Tay đang giơ', 'Hands up')}</span>
+	{#if dangChay}<span class="fps" class:cpu={phien.delegate === 'CPU'} title={phien.delegate === 'CPU' ? t('Đang chạy bằng CPU (chậm). Thử Chrome/Edge và bật tăng tốc phần cứng.', 'Running on CPU (slow). Try Chrome/Edge with hardware acceleration on.') : undefined}>{#if phien.delegate}{`${phien.delegate} · `}{/if}{Math.round(phien.fps)} {t('hình/giây', 'fps')}</span>{/if}
 </div>
-<div class="kieu-ve" role="group" aria-label="Nét vẽ khớp trên camera (chỉ để nhìn, Mèo vẫn nhận dạng bình thường)">
-	<span>Nét vẽ khớp</span>
+<div class="kieu-ve" role="group" aria-label={t('Nét vẽ khớp trên camera (chỉ để nhìn, Mèo vẫn nhận dạng bình thường)', 'Skeleton overlay (display only, recognition is unchanged)')}>
+	<span>{t('Nét vẽ khớp', 'Skeleton')}</span>
 	{#each KIEU_VE as k (k.ma)}
 		<button aria-pressed={phien.kieuVe === k.ma} onclick={() => phien.doiKieuVe(k.ma)}>{k.ten}</button>
 	{/each}
 </div>
 {#if phien.chamCham}
-	<p class="canh-bao">Máy đang chạy hơi chậm (dưới {CAT_DOAN.fpsCanhBao} hình/giây). Báo người hướng dẫn để đóng bớt chương trình khác.</p>
+	<p class="canh-bao">
+		{#if laEn()}Your device is running slowly (under {CAT_DOAN.fpsCanhBao} fps), so Mèo may guess wrong. Close some tabs, or use <strong>Upload video</strong>.
+		{:else}Máy đang chạy hơi chậm (dưới {CAT_DOAN.fpsCanhBao} hình/giây) nên Mèo dễ đoán sai. Thử đóng bớt tab, hoặc dùng mục <strong>Tải video lên</strong>.{/if}
+	</p>
 {/if}
 
 <style>
@@ -311,6 +323,9 @@
 	.den .fps {
 		margin-left: auto;
 		font-variant-numeric: tabular-nums;
+	}
+	.den .fps.cpu {
+		color: #ff6b6b;
 	}
 	.kieu-ve {
 		display: flex;
