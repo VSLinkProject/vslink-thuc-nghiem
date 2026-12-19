@@ -1,4 +1,4 @@
-// Tai 8 video mau cua thuc nghiem ve static/video/<i>.mp4 de web chay khong can QIPEDC.
+// Tai video mau cua 12 tu thuc nghiem + tu du phong ve static/video/<i>.mp4 de web chay khong can QIPEDC.
 // Chay: npm run tai-video  (GitHub Actions cung tu chay truoc khi dung web).
 // Video thuoc Tu dien NNKH — du an QIPEDC (Bo GD&DT): KHONG dua len git (.gitignore).
 import { mkdirSync, readFileSync, writeFileSync, existsSync, statSync } from 'node:fs';
@@ -12,7 +12,8 @@ if (!m) {
 	console.error('[tai-video] khong doc duoc BO_TU trong cau-hinh.ts');
 	process.exit(1);
 }
-const tu = [...m[1].split(','), ...m[2].split(',')].map((x) => Number(x.trim()));
+const dp = /export const DU_PHONG[^=]*=\s*\[([^\]]*)\]/.exec(cauHinh);
+const tu = [...m[1].split(','), ...m[2].split(','), ...(dp ? dp[1].split(',').filter((x) => x.trim()) : [])].map((x) => Number(x.trim()));
 const videoMau = JSON.parse(readFileSync(join(goc, 'static/du-lieu/video-mau.json'), 'utf8'));
 const thuMuc = join(goc, 'static/video');
 mkdirSync(thuMuc, { recursive: true });

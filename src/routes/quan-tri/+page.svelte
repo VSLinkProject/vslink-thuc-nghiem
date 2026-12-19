@@ -8,7 +8,10 @@
 	import { kho } from '$lib/thuc-nghiem/kho.svelte';
 	import { tatCaKp } from '$lib/thuc-nghiem/keypoint';
 	import { keHoach } from '$lib/thuc-nghiem/logic';
-	import { BO_TU, DONG_Y_TREN_WEB, PHIEN_BAN, phieuConTrong } from '$lib/thuc-nghiem/cau-hinh';
+	import { BO_TU, DONG_Y_TREN_WEB, DU_PHONG, PHIEN_BAN, phieuConTrong } from '$lib/thuc-nghiem/cau-hinh';
+	import { chamVideo } from '$lib/thuc-nghiem/cham-video';
+	import { duongDanTaiCho } from '$lib/thuc-nghiem/video';
+	import { napKhungMau } from '$lib/loi/khung-mau';
 	import { TAT_CA_TU } from '$lib/thuc-nghiem/logic';
 	import { taiTruocVideo } from '$lib/thuc-nghiem/video';
 	import { napMoHinh, chayMoHinh } from '$lib/loi/mo-hinh';
@@ -75,6 +78,50 @@
 		a.download = `vslink-thuc-nghiem-${kho.may}-${d.getMonth() + 1}-${d.getDate()}-${d.getHours()}h${d.getMinutes()}.csv`;
 		a.click();
 		setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+	}
+
+	// Luat chon tu 1 + 3, cham lai bang DUNG mo hinh dang chay tren web: video mau (tep tai cho)
+	// va khung xuong mau ("Xem lai: ban va mau") phai duoc mo hinh xep hang 1.
+	type DongCham = { i: number; vai: string; video: string; khung: string; ok: boolean | null };
+	let chamLai = $state<DongCham[]>([]);
+	let dangChamLai = $state(false);
+	async function chamLaiMau() {
+		dangChamLai = true;
+		const ds = [...BO_TU.A.map((i) => [i, 'A']), ...BO_TU.B.map((i) => [i, 'B']), ...DU_PHONG.map((i) => [i, 'dự phòng'])] as [number, string][];
+		chamLai = ds.map(([i, vai]) => ({ i, vai, video: '…', khung: '…', ok: null }));
+		await napMoHinh();
+		for (const [k, [i]] of ds.entries()) {
+			let okVideo: boolean | null = null;
+			let okKhung: boolean | null = null;
+			try {
+				const r = await fetch(duongDanTaiCho(i));
+				if (!r.ok || !(r.headers.get('content-type') ?? '').startsWith('video/')) throw new Error('chưa có tệp tại chỗ (chạy npm run tai-video / build)');
+				const kq = await chamVideo(await r.blob(), i);
+				if ('loi' in kq) throw new Error(kq.loi);
+				okVideo = kq.hang === 1 && kq.p >= 0.9;
+				chamLai[k].video = `hạng ${kq.hang} · p ${kq.p.toFixed(3)}${kq.hang > 1 ? ` · đoán “${kq.doan}”` : ''}`;
+			} catch (e) {
+				chamLai[k].video = (e as Error).message;
+			}
+			try {
+				const km = await napKhungMau(i);
+				if (!km) throw new Error('không có khung mẫu kiểm chứng');
+				const goi = new Float32Array(SO_KHUNG * SO_DIEM * 2);
+				for (let f = 0; f < SO_KHUNG; f++) {
+					const src = Math.floor((f * (km.soKhung - 1)) / (SO_KHUNG - 1));
+					goi.set(km.xy.subarray(src * SO_DIEM * 2, (src + 1) * SO_DIEM * 2), f * SO_DIEM * 2);
+				}
+				const p = await chayMoHinh(goi);
+				let hang = 1;
+				for (let j = 0; j < p.length; j++) if (p[j] > p[i]) hang++;
+				okKhung = hang === 1;
+				chamLai[k].khung = `hạng ${hang} · p ${p[i].toFixed(3)}`;
+			} catch (e) {
+				chamLai[k].khung = (e as Error).message;
+			}
+			chamLai[k].ok = okVideo === null || okKhung === null ? null : okVideo && okKhung;
+		}
+		dangChamLai = false;
 	}
 
 	/** Phieu dong y chua gui (CO TEN + chu ky) — chi tai khi khong gui duoc; giu file can than. */
@@ -211,7 +258,21 @@
 
 	<section class="the">
 		<h2>Hai bộ từ</h2>
-		<p>Bộ A: {BO_TU.A.map((i) => NHAN[i]).join(', ')}<br />Bộ B: {BO_TU.B.map((i) => NHAN[i]).join(', ')}</p>
+		<p>Bộ A: {BO_TU.A.map((i) => NHAN[i]).join(', ')}<br />Bộ B: {BO_TU.B.map((i) => NHAN[i]).join(', ')}<br />Dự phòng: {DU_PHONG.map((i) => NHAN[i]).join(', ')}</p>
+		<button class="nut vien" onclick={chamLaiMau} disabled={dangChamLai} data-testid="cham-lai-mau">
+			{dangChamLai ? 'Đang chấm…' : 'Chấm lại video mẫu + khung mẫu bằng mô hình đang chạy'}
+		</button>
+		{#if chamLai.length}
+			<table class="bang-cham">
+				<thead><tr><th>Từ</th><th>Vai</th><th>Video mẫu (cần hạng 1, p ≥ 0,90)</th><th>Khung mẫu (cần hạng 1)</th><th></th></tr></thead>
+				<tbody>
+					{#each chamLai as d (d.i)}
+						<tr data-ok={d.ok}><td>{NHAN[d.i]}</td><td>{d.vai}</td><td>{d.video}</td><td>{d.khung}</td><td>{d.ok === true ? '✓' : d.ok === false ? '✗' : '…'}</td></tr>
+					{/each}
+				</tbody>
+			</table>
+			<p class="nho">Chụp bảng này lưu vào nhật ký (bằng chứng kiểm tra bộ từ bằng đúng mô hình trên web). Từ có ✗ thì không dùng.</p>
+		{/if}
 	</section>
 </div>
 
@@ -228,6 +289,19 @@
 	}
 	.nho {
 		color: var(--chu-phu);
+	}
+	.bang-cham {
+		border-collapse: collapse;
+		font-size: 0.9rem;
+	}
+	.bang-cham th,
+	.bang-cham td {
+		border-bottom: 1px solid var(--vien);
+		padding: 4px 8px;
+		text-align: left;
+	}
+	.bang-cham tr[data-ok='false'] {
+		background: var(--do-nhat);
 	}
 	section {
 		display: grid;

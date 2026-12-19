@@ -1,6 +1,6 @@
 <!--
-	Hoc mot bo 6 tu, toi da THOI_GIAN.hoc giay (het gio tu chuyen buoc). Sau THOI_GIAN.som
-	giay va khi da ky thu ca 6 tu, nguoi hoc duoc bam "Minh hoc xong roi" de sang som
+	Hoc mot bo 6 tu trong THOI_GIAN.hoc giay (het gio tu chuyen buoc). Chi khi CHO_XONG_SOM = true:
+	sau THOI_GIAN.som giay va khi da ky thu ca 6 tu, nguoi hoc duoc bam "Minh hoc xong roi" de sang som
 	(bam 2 lan de tranh bam nham). Thoi gian hoc that duoc ghi (su_kien ket-thuc-hoc).
 	Hai dieu kien dung CHUNG trang nay, chi khac phan hoi:
 	  co-phan-hoi    : cham Dung / Gan dung / Chua dung + am bao + bo phan khac mau + loi Meo
@@ -35,7 +35,7 @@
 	import type { LuotHoc } from '../logic';
 	import { napVideoThucNghiem } from '../video';
 	import DongHo from './DongHo.svelte';
-	import { THOI_GIAN, THOI_GIAN_NHANH } from '../cau-hinh';
+	import { CHO_XONG_SOM, THOI_GIAN, THOI_GIAN_NHANH } from '../cau-hinh';
 	import CircleCheck from '@lucide/svelte/icons/circle-check';
 	import Star from '@lucide/svelte/icons/star';
 	import Sparkles from '@lucide/svelte/icons/sparkles';
@@ -216,7 +216,7 @@
 	}
 
 	function xongSom() {
-		if (!duocXong) return;
+		if (!CHO_XONG_SOM || !duocXong) return;
 		if (!xacNhan) {
 			xacNhan = true;
 			setTimeout(() => (xacNhan = false), 4000);
@@ -267,11 +267,15 @@
 	</div>
 	<div class="gio-xong">
 		<DongHo hetGio={kho.phien?.hetGio ?? Date.now() + thoiGian * 1000} {thoiGian} onHet={hetGio} />
+		{#if CHO_XONG_SOM}
 		<button class="nut" class:xac-nhan={xacNhan} disabled={!duocXong} onclick={xongSom} data-testid="xong-som">
 			<CircleCheck size={18} />
 			{xacNhan ? 'Bấm lần nữa để sang phần sau' : 'Mình học xong rồi'}
 		</button>
-		{#if !duocXong}
+		{:else}
+			<small class="vi-sao">Học đến hết giờ, web tự sang phần sau. Hãy tập đủ cả {luot.tu.length} từ.</small>
+		{/if}
+		{#if CHO_XONG_SOM && !duocXong}
 			<small class="vi-sao">
 				{#if chuaTap.length}Ký thử cả {luot.tu.length} từ trước đã (còn: {chuaTap.map((i) => NHAN[i]).join(', ')})
 				{:else}Mở nút sau {conCho} giây nữa{/if}
@@ -344,7 +348,9 @@
 				{:else}Xem video mẫu, rồi tự ký theo trước camera. Ở phần này web không chấm.{/if}
 			</p>
 		{/if}
-		<p class="meo-nho">Bấm tên từ ở trên để chuyển từ. Tập đủ {luot.tu.length} từ, thấy ổn thì bấm “Mình học xong rồi”, hoặc học tới khi hết giờ.</p>
+		<p class="meo-nho">
+			Bấm tên từ ở trên để chuyển từ. Tập đủ {luot.tu.length} từ{#if CHO_XONG_SOM}, thấy ổn thì bấm “Mình học xong rồi”, hoặc học tới khi hết giờ{:else}, học đến khi hết giờ{/if}.
+		</p>
 	</section>
 </div>
 

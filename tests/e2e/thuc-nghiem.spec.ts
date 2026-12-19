@@ -90,7 +90,7 @@ test('mot luot day du (G1: bo A co phan hoi truoc, bo B khong phan hoi sau)', as
 	await expect(page.getByText('Phần học 1/2 · Có Mèo chấm')).toBeVisible();
 	const o = page.getByTestId('o-phan-hoi');
 	await expect(o).toHaveAttribute('data-dieu-kien', 'co-phan-hoi');
-	await expect(page.getByTestId('tab-tu')).toHaveText(['Tàu hỏa', 'Tỉnh', 'Xe máy', 'Xe đạp', 'Con vịt', 'Cái kéo']);
+	await expect(page.getByTestId('tab-tu')).toHaveText(['Buổi tối', 'Chậm chạp', 'Làm bài tập', 'Cái kéo', 'Khám bệnh', 'Điện thoại']);
 	await expect(page.getByTestId('ket-luan')).toBeVisible({ timeout: 30_000 });
 	await expect(page.getByTestId('xem-lai')).toBeVisible({ timeout: 15_000 }); // sau khi xet xong bo phan
 	await page.getByTestId('xem-lai').click();
@@ -99,7 +99,7 @@ test('mot luot day du (G1: bo A co phan hoi truoc, bo B khong phan hoi sau)', as
 
 	await expect(page.getByText('Phần học 2/2 · Tự tập theo video')).toBeVisible();
 	await expect(o).toHaveAttribute('data-dieu-kien', 'khong-phan-hoi');
-	await expect(page.getByTestId('tab-tu')).toHaveText(['Sữa', 'Trà', 'Nồi cơm điện', 'Quả dừa', 'Ông nội', 'Điện thoại']);
+	await expect(page.getByTestId('tab-tu')).toHaveText(['Bắt buộc', 'Tỉnh', 'Xe máy', 'Chú', 'Con vịt', 'Trung Quốc']);
 	await expect(page.getByTestId('tu-tap')).toContainText('Đã tập', { timeout: 30_000 });
 	await expect(page.getByTestId('ket-luan')).toHaveCount(0);
 	await expect(page.getByText('Mèo')).toHaveCount(0);
@@ -136,12 +136,12 @@ test('mot luot day du (G1: bo A co phan hoi truoc, bo B khong phan hoi sau)', as
 
 	const ds = await duLieu(page);
 	const dem = (sk: string) => ds.filter((d) => d.su_kien === sk).length;
-	expect(ds.every((d) => d.ma === 'T001' && d.nhom === 'G1' && d.may === 'M3' && d.loai_ma === 'T' && d.phien_ban === 'TN2 · bản 7')).toBe(true);
+	expect(ds.every((d) => d.ma === 'T001' && d.nhom === 'G1' && d.may === 'M3' && d.loai_ma === 'T' && d.phien_ban === 'TN2 · bản 9')).toBe(true);
 	// ten / lop / chu ky KHONG nam trong du lieu thuc nghiem
 	expect(JSON.stringify(ds)).not.toMatch(/Nguyễn Văn Thử|11 Toán|data:image/);
 	expect(dem('dong-y')).toBe(1);
 	expect(dem('cau-hinh')).toBe(1);
-	expect(JSON.parse(ds.find((d) => d.su_kien === 'cau-hinh')!.ghi_chu as string)).toMatchObject({ A: [338, 344, 359, 361, 67, 74], ke_hoach: ['A:co-phan-hoi', 'B:khong-phan-hoi'] });
+	expect(JSON.parse(ds.find((d) => d.su_kien === 'cau-hinh')!.ghi_chu as string)).toMatchObject({ ke_hoach: ['A:co-phan-hoi', 'B:khong-phan-hoi'], thiet_bi: 'laptop' });
 	expect(dem('nhan-dien')).toBe(24);
 	expect(ds.filter((d) => d.su_kien === 'nhan-dien' && d.buoc === 'sau' && d.chon === 'Không biết')).toHaveLength(2);
 	expect(dem('cau-hoi')).toBe(6);
@@ -329,5 +329,18 @@ test('phieu dong y gui sang Sheet dong y RIENG; gui xong thi ten khong con trong
 	await expect.poll(() => page.evaluate(() => localStorage.getItem('vslink-tn-dong-y'))).toBe('[]');
 	await expect.poll(() => nhanDuLieu.some((b) => b.includes('"su_kien":"dong-y"'))).toBe(true);
 	expect(nhanDuLieu.join('')).not.toMatch(/Lê Văn Riêng|data:image/);
+	expect(loi).toEqual([]);
+});
+
+test('quan tri: cham lai khung mau bang mo hinh dang chay -> 15 tu deu hang 1', async ({ page }, info) => {
+	test.skip(info.project.name === 'dien-thoai', 'thuc nghiem chay tren laptop');
+	test.setTimeout(180_000);
+	const loi = await chuanBi(page);
+	await page.goto('quan-tri/');
+	await page.getByTestId('cham-lai-mau').click();
+	await expect(page.locator('.bang-cham tr', { hasText: 'Tỉnh' })).toContainText('hạng 1', { timeout: 150_000 });
+	await expect(page.locator('.bang-cham td', { hasText: /hạng [2-9]/ })).toHaveCount(0, { timeout: 150_000 });
+	await expect(page.getByTestId('cham-lai-mau')).toBeEnabled({ timeout: 150_000 });
+	await anh(page, info, 'tn-cham-lai-mau', { cuonToi: page.getByTestId('cham-lai-mau') });
 	expect(loi).toEqual([]);
 });

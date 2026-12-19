@@ -1,141 +1,54 @@
 {
+ "nguon": "W10: vsl400.onnx (web) tren test VSL400",
  "A": [
   {
-   "i": 338,
-   "tu": "Tàu hỏa",
-   "tay": 2,
-   "top1_ca": 0.9230769230769231,
-   "top1_web": 0.8846153846153846,
-   "so_video": 26,
-   "giay": 3.08,
-   "p_video": 0.946,
-   "ma_video": "W03085N"
-  },
-  {
-   "i": 344,
-   "tu": "Tỉnh",
-   "tay": 2,
-   "top1_ca": 0.9259259259259259,
-   "top1_web": 0.9259259259259259,
-   "so_video": 27,
-   "giay": 2.28,
-   "p_video": 0.971,
-   "ma_video": "D0002"
-  },
-  {
-   "i": 359,
-   "tu": "Xe máy",
-   "tay": 2,
-   "top1_ca": 0.9523809523809523,
-   "top1_web": 0.9523809523809523,
-   "so_video": 21,
-   "giay": 2.76,
-   "p_video": 0.944,
-   "ma_video": "W03961"
-  },
-  {
-   "i": 361,
-   "tu": "Xe đạp",
+   "i": 6,
+   "tu": "Buổi tối",
    "tay": 2,
    "top1_ca": 1.0,
-   "top1_web": 1.0,
+   "top1_web": 0.9047619047619048,
    "so_video": 21,
+   "giay": 2.56,
+   "p_video": 0.915,
+   "ma_video": "W00369T",
+   "hang_khung_mau": 1
+  },
+  {
+   "i": 47,
+   "tu": "Chậm chạp",
+   "tay": 2,
+   "top1_ca": 0.8636363636363636,
+   "top1_web": 0.8636363636363636,
+   "so_video": 22,
    "giay": 2.8,
    "p_video": 0.921,
-   "ma_video": "W03959"
+   "ma_video": "D0178",
+   "hang_khung_mau": 1
   },
   {
-   "i": 67,
-   "tu": "Con vịt",
-   "tay": 1,
+   "i": 162,
+   "tu": "Làm bài tập",
+   "tay": 2,
    "top1_ca": 1.0,
    "top1_web": 1.0,
-   "so_video": 21,
-   "giay": 2.52,
-   "p_video": 0.936,
-   "ma_video": "W00802"
+   "so_video": 24,
+   "giay": 2.4,
+   "p_video": 0.971,
+   "ma_video": "W01924",
+   "hang_khung_mau": 1
   },
   {
    "i": 74,
    "tu": "Cái kéo",
    "tay": 1,
-   "top1_ca": 0.8888888888888888,
-   "top1_web": 0.9444444444444444,
-   "so_video": 18,
+   "top1_ca": 0.9565217391304348,
+   "top1_web": 1.0,
+   "so_video": 23,
    "giay": 2.32,
    "p_video": 0.919,
-   "ma_video": "W01740"
-  }
- ],
- "B": [
-  {
-   "i": 285,
-   "tu": "Sữa",
-   "tay": 2,
-   "top1_ca": 0.9583333333333334,
-   "top1_web": 0.9583333333333334,
-   "so_video": 24,
-   "giay": 2.92,
-   "p_video": 0.948,
-   "ma_video": "W03042N"
+   "ma_video": "W01740",
+   "hang_khung_mau": 1
   },
-  {
-   "i": 330,
-   "tu": "Trà",
-   "tay": 2,
-   "top1_ca": 0.9583333333333334,
-   "top1_web": 0.9583333333333334,
-   "so_video": 24,
-   "giay": 2.8,
-   "p_video": 0.95,
-   "ma_video": "W03524"
-  },
-  {
-   "i": 249,
-   "tu": "Nồi cơm điện",
-   "tay": 2,
-   "top1_ca": 0.9615384615384616,
-   "top1_web": 0.9230769230769231,
-   "so_video": 26,
-   "giay": 2.84,
-   "p_video": 0.928,
-   "ma_video": "W02534"
-  },
-  {
-   "i": 262,
-   "tu": "Quả dừa",
-   "tay": 2,
-   "top1_ca": 0.9130434782608695,
-   "top1_web": 0.9565217391304348,
-   "so_video": 23,
-   "giay": 2.04,
-   "p_video": 0.944,
-   "ma_video": "W02732T"
-  },
-  {
-   "i": 377,
-   "tu": "Ông nội",
-   "tay": 1,
-   "top1_ca": 0.96,
-   "top1_web": 0.92,
-   "so_video": 25,
-   "giay": 2.8,
-   "p_video": 0.914,
-   "ma_video": "W02576N"
-  },
-  {
-   "i": 382,
-   "tu": "Điện thoại",
-   "tay": 1,
-   "top1_ca": 0.9473684210526315,
-   "top1_web": 1.0,
-   "so_video": 19,
-   "giay": 2.36,
-   "p_video": 0.964,
-   "ma_video": "W01208"
-  }
- ],
- "du_phong_1_tay": [
   {
    "i": 145,
    "tu": "Khám bệnh",
@@ -145,29 +58,134 @@
    "so_video": 22,
    "giay": 2.6,
    "p_video": 0.965,
-   "ma_video": "W01767"
+   "ma_video": "W01767",
+   "hang_khung_mau": 1
+  },
+  {
+   "i": 382,
+   "tu": "Điện thoại",
+   "tay": 1,
+   "top1_ca": 0.9545454545454546,
+   "top1_web": 0.9444444444444444,
+   "so_video": 22,
+   "giay": 2.36,
+   "p_video": 0.964,
+   "ma_video": "W01208",
+   "hang_khung_mau": 1
+  }
+ ],
+ "B": [
+  {
+   "i": 30,
+   "tu": "Bắt buộc",
+   "tay": 2,
+   "top1_ca": 0.9565217391304348,
+   "top1_web": 0.9565217391304348,
+   "so_video": 23,
+   "giay": 2.56,
+   "p_video": 0.923,
+   "ma_video": "W01008",
+   "hang_khung_mau": 1
+  },
+  {
+   "i": 344,
+   "tu": "Tỉnh",
+   "tay": 2,
+   "top1_ca": 0.8888888888888888,
+   "top1_web": 0.9259259259259259,
+   "so_video": 27,
+   "giay": 2.28,
+   "p_video": 0.971,
+   "ma_video": "D0002",
+   "hang_khung_mau": 1
+  },
+  {
+   "i": 359,
+   "tu": "Xe máy",
+   "tay": 2,
+   "top1_ca": 0.9545454545454546,
+   "top1_web": 1.0,
+   "so_video": 22,
+   "giay": 2.76,
+   "p_video": 0.944,
+   "ma_video": "W03961",
+   "hang_khung_mau": 1
   },
   {
    "i": 42,
    "tu": "Chú",
    "tay": 1,
-   "top1_ca": 0.9090909090909091,
-   "top1_web": 0.9090909090909091,
-   "so_video": 22,
+   "top1_ca": 0.9259259259259259,
+   "top1_web": 0.95,
+   "so_video": 27,
    "giay": 2.52,
    "p_video": 0.952,
-   "ma_video": "W00506"
+   "ma_video": "W00506",
+   "hang_khung_mau": 1
   },
   {
-   "i": 36,
-   "tu": "Cao (đồ vật)",
+   "i": 67,
+   "tu": "Con vịt",
    "tay": 1,
-   "top1_ca": 0.9047619047619048,
-   "top1_web": 0.9047619047619048,
-   "so_video": 21,
-   "giay": 2.64,
-   "p_video": 0.948,
-   "ma_video": "W004151"
+   "top1_ca": 1.0,
+   "top1_web": 1.0,
+   "so_video": 23,
+   "giay": 2.52,
+   "p_video": 0.936,
+   "ma_video": "W00802",
+   "hang_khung_mau": 1
+  },
+  {
+   "i": 328,
+   "tu": "Trung Quốc",
+   "tay": 1,
+   "top1_ca": 0.96,
+   "top1_web": 0.875,
+   "so_video": 25,
+   "giay": 2.4,
+   "p_video": 0.923,
+   "ma_video": "W03642N",
+   "hang_khung_mau": 1
+  }
+ ],
+ "cap_A": [],
+ "cap_B": [],
+ "du_phong": [
+  {
+   "i": 4,
+   "tu": "Buổi sáng",
+   "tay": 2,
+   "top1_ca": 1.0,
+   "top1_web": 1.0,
+   "so_video": 23,
+   "giay": 2.4,
+   "p_video": 0.97,
+   "ma_video": "W00368T",
+   "hang_khung_mau": 1
+  },
+  {
+   "i": 55,
+   "tu": "Chủ tịch",
+   "tay": 2,
+   "top1_ca": 1.0,
+   "top1_web": 1.0,
+   "so_video": 22,
+   "giay": 2.2,
+   "p_video": 0.966,
+   "ma_video": "W00649N",
+   "hang_khung_mau": 1
+  },
+  {
+   "i": 57,
+   "tu": "Con chó",
+   "tay": 2,
+   "top1_ca": 1.0,
+   "top1_web": 1.0,
+   "so_video": 24,
+   "giay": 2.6,
+   "p_video": 0.945,
+   "ma_video": "W00739N",
+   "hang_khung_mau": 1
   }
  ]
 }

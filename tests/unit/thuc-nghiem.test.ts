@@ -55,14 +55,15 @@ describe('hai bo tu', () => {
 		expect(boCuaTu(BO_TU.A[0])).toBe('A');
 		expect(boCuaTu(BO_TU.B[5])).toBe('B');
 		expect(boCuaTu(0)).toBeNull();
-		expect(NHAN[338]).toBe('Tàu hỏa');
-		expect(NHAN[330]).toBe('Trà');
+		expect(NHAN[344]).toBe('Tỉnh');
+		expect(NHAN[145]).toBe('Khám bệnh');
+		expect(tat.map((i) => NHAN[i])).not.toContain('Trà'); // khung mau hang 2 voi mo hinh web
 	});
 
-	it('cap de nham: ca hai tu cung mot bo, moi bo >= 2 cap', () => {
+	it('moi bo 3 tu hai tay + 3 tu mot tay; cap de nham (neu co) cung mot bo', () => {
+		const HAI = new Set([6, 47, 162, 30, 344, 359]);
+		for (const bo of ['A', 'B'] as const) expect(BO_TU[bo].filter((i) => HAI.has(i))).toHaveLength(3);
 		for (const [a, b] of CAP_NHAM) expect(boCuaTu(a)).toBe(boCuaTu(b));
-		for (const bo of ['A', 'B'] as const) expect(CAP_NHAM.filter(([a]) => boCuaTu(a) === bo).length).toBeGreaterThanOrEqual(2);
-		expect(tuDeNham(330).sort()).toEqual([249, 262, 285].sort());
 		expect(tuDeNham(67)).toEqual([]);
 	});
 });

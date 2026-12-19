@@ -6,7 +6,7 @@
 <script lang="ts">
 	import { kho } from '../kho.svelte';
 	import { docMa } from '../logic';
-	import { DONG_Y_TREN_WEB, PHIEN_BAN } from '../cau-hinh';
+	import { DONG_Y_TREN_WEB } from '../cau-hinh';
 	import ArrowRight from '@lucide/svelte/icons/arrow-right';
 
 	let ma = $state('');
@@ -25,7 +25,7 @@
 </script>
 
 <form class="the bat-dau" onsubmit={batDau}>
-	<p class="nhan-nho">VSLink · Thực nghiệm học ký hiệu · {PHIEN_BAN}</p>
+	<p class="nhan-nho">VSLink · Thực nghiệm học ký hiệu</p>
 	<h1>Chào bạn!</h1>
 
 	<div class="hai-o">

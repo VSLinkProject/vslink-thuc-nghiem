@@ -12,7 +12,7 @@ Code tách từ [VSLink](https://github.com/VSLinkProject/vslink) và dùng lạ
 | 1 | **Phiếu đồng ý** (theo mẫu IVd): đọc, tick 3 ý, họ tên + lớp + năm sinh, ký tay trên màn hình | chỉ dòng `dong-y` (không tên); phiếu có tên đi **Sheet riêng** |
 | 2 | Hướng dẫn: giơ tay → ký → hạ tay, tập một lần | số lần tập |
 | 3 | Bài trước: **12 video**, chọn nghĩa trong **6 đáp án** (đúng + từ dễ nhầm + 4 từ khác) hoặc "Mình không biết" | đáp án, đúng/sai, ms |
-| 4 | Học bộ 1: **6 từ**, tối đa **5 phút**, được xong sớm sau **2 phút** nếu đã ký thử cả 6 từ | mỗi lần ký: hạng, p, **tre_ms**, **thay_tay**, lần bị bỏ |
+| 4 | Học bộ 1: **6 từ**, tối đa **2 phút**, được bấm xong sau **1 phút** nếu đã ký thử cả 6 từ (thời gian học thật là một kết quả) | mỗi lần ký: hạng, p, **tre_ms**, **thay_tay**, lần bị bỏ |
 | 5 | 3 câu thang 1–7 | điểm |
 | 6 | Học bộ 2 (điều kiện còn lại) + 3 câu | như trên |
 | 7 | **Nghỉ 2 phút** (không bấm qua được) | |
@@ -20,7 +20,7 @@ Code tách từ [VSLink](https://github.com/VSLinkProject/vslink) và dùng lạ
 | 9 | Ký lại 12 từ theo tên, không mẫu, không chấm; ghi keypoint | hạng, p + keypoint (để chuyên gia chấm mù) |
 | 10 | **UMUX-Lite** (2 câu) + 1 câu góp ý | điểm, góp ý |
 
-Tải lại trang thì làm tiếp đúng bước (web ghi dòng `tai-lai`); lỗi JavaScript ghi dòng `loi-js`.
+Mọi máy đặt cùng một tư thế ngồi (xem kịch bản; web ghi loại máy ở dòng `cau-hinh` và tỉ lệ thấy tay mỗi lần ký). Trang Quản trị có nút **chấm lại video mẫu + khung mẫu bằng mô hình đang chạy** (luật chọn từ 1 và 3). Tải lại trang thì làm tiếp đúng bước (web ghi dòng `tai-lai`); lỗi JavaScript ghi dòng `loi-js`.
 
 ### Hai điều kiện: cùng trang, chỉ khác phản hồi
 

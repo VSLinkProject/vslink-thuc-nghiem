@@ -61,6 +61,15 @@ function viet(khoa: string, gt: unknown) {
 	}
 }
 
+/** Loai may: 'ipad' | 'dien-thoai' | 'laptop' (theo trinh duyet; ghi vao dong cau-hinh). */
+export function loaiThietBi(): string {
+	if (typeof navigator === 'undefined') return '';
+	const ua = navigator.userAgent;
+	if (/iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return 'ipad';
+	if (/iPhone|Android.+Mobile/.test(ua)) return 'dien-thoai';
+	return 'laptop';
+}
+
 const idNgauNhien = () =>
 	typeof crypto !== 'undefined' && 'randomUUID' in crypto
 		? crypto.randomUUID().slice(0, 8)
@@ -156,6 +165,8 @@ class Kho {
 				ke_hoach: [`${l1.bo}:${l1.dk}`, `${l2.bo}:${l2.dk}`],
 				thoi_gian: THOI_GIAN,
 				phu_huynh_da_ky: phuHuynhDaKy,
+				// iPad (Safari bao "Macintosh" nhung co man hinh cam ung) / laptop / dien thoai — de kiem tra tuong tac may x dieu kien
+				thiet_bi: loaiThietBi(),
 				dong_y_tren_web: DONG_Y_TREN_WEB
 			})
 		});
