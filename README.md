@@ -12,7 +12,7 @@ Code tách từ [VSLink](https://github.com/VSLinkProject/vslink) và dùng lạ
 | 1 | **Phiếu đồng ý** (theo mẫu IVd): đọc, tick 3 ý, họ tên + lớp + năm sinh, ký tay trên màn hình | chỉ dòng `dong-y` (không tên); phiếu có tên đi **Sheet riêng** |
 | 2 | Hướng dẫn: giơ tay → ký → hạ tay, tập một lần | số lần tập |
 | 3 | Bài trước: **12 video**, chọn nghĩa trong **6 đáp án** (đúng + từ dễ nhầm + 4 từ khác) hoặc "Mình không biết" | đáp án, đúng/sai, ms |
-| 4 | Học bộ 1: **6 từ**, tối đa **2 phút**, được bấm xong sau **1 phút** nếu đã ký thử cả 6 từ (thời gian học thật là một kết quả) | mỗi lần ký: hạng, p, **tre_ms**, **thay_tay**, lần bị bỏ |
+| 4 | Học bộ 1: **6 từ**, gợi ý **3 phút** (hết giờ không tự chuyển, mở nút để tự bấm sang), được bấm xong sớm sau **1 phút** nếu đã ký thử cả 6 từ (thời gian học thật là một kết quả) | mỗi lần ký: hạng, p, **tre_ms**, **thay_tay**, lần bị bỏ |
 | 5 | 3 câu thang 1–7 | điểm |
 | 6 | Học bộ 2 (điều kiện còn lại) + 3 câu | như trên |
 | 7 | **Nghỉ 2 phút** (không bấm qua được) | |

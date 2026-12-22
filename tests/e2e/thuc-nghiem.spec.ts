@@ -55,8 +55,13 @@ async function kyDongY(page: Page, ten = 'Nguyễn Văn Thử') {
 }
 
 async function traLoiCauHoi(page: Page) {
-	// buoc hoc ban nhanh keo dai THOI_GIAN_NHANH.hoc = 45 s roi moi tu chuyen
-	await expect(page.getByRole('heading', { name: 'Bạn thấy phần học vừa rồi thế nào?' })).toBeVisible({ timeout: 70_000 });
+	// ban nhanh: het THOI_GIAN_NHANH.hoc = 45 s -> KHONG tu chuyen, chi mo nut; bam 2 lan de sang
+	await expect(page.getByTestId('het-gio')).toBeVisible({ timeout: 70_000 });
+	await page.waitForTimeout(1500);
+	await expect(page.getByRole('heading', { name: 'Bạn thấy phần học vừa rồi thế nào?' })).toHaveCount(0);
+	await page.getByTestId('xong-som').click();
+	await page.getByTestId('xong-som').click();
+	await expect(page.getByRole('heading', { name: 'Bạn thấy phần học vừa rồi thế nào?' })).toBeVisible();
 	for (const fs of await page.locator('fieldset').all()) await fs.locator('label').nth(4).click();
 	await page.getByRole('button', { name: 'Tiếp tục' }).click();
 }

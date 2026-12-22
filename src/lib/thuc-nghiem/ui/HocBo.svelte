@@ -1,7 +1,11 @@
 <!--
-	Hoc mot bo 6 tu trong THOI_GIAN.hoc giay (het gio tu chuyen buoc). Chi khi CHO_XONG_SOM = true:
+	Hoc mot bo 6 tu, goi y THOI_GIAN.hoc giay. 22/12 (Hazel): het gio KHONG tu chuyen buoc, chi mo
+	nut de nguoi hoc tu bam sang phan sau (muon tap them van duoc). Chi khi CHO_XONG_SOM = true:
 	sau THOI_GIAN.som giay va khi da ky thu ca 6 tu, nguoi hoc duoc bam "Minh hoc xong roi" de sang som
 	(bam 2 lan de tranh bam nham). Thoi gian hoc that duoc ghi (su_kien ket-thuc-hoc).
+	Dong ho CHI bat dau khi camera da chay (trangThai = 'chay'): thoi gian mo camera + nap
+	MediaPipe (may cham co the mat 10-20 s) khong bi tru vao 2 phut hoc. Thoi gian cho camera
+	duoc ghi (su_kien bat-dau-tinh-gio, ms).
 	Hai dieu kien dung CHUNG trang nay, chi khac phan hoi:
 	  co-phan-hoi    : cham Dung / Gan dung / Chua dung + am bao + bo phan khac mau + loi Meo
 	                   soan san + "Xem lai: ban va mau" (giong trang Hoc cua web chinh, W9)
@@ -68,10 +72,13 @@
 	const som = $derived(thoiGian <= THOI_GIAN_NHANH.hoc ? THOI_GIAN_NHANH.som : THOI_GIAN.som);
 	let bayGio = $state(Date.now());
 	let xacNhan = $state(false);
-	const batDauHoc = $derived((kho.phien?.hetGio ?? Date.now() + thoiGian * 1000) - thoiGian * 1000);
+	/** da qua THOI_GIAN.hoc: nut "sang phan sau" mo, khong can ky thu du 6 tu */
+	let daHetGio = $state(false);
+	// chua co hetGio (camera chua chay) -> coi nhu vua bat dau, nut "xong som" chua mo
+	const batDauHoc = $derived(kho.phien?.hetGio ? kho.phien.hetGio - thoiGian * 1000 : bayGio);
 	const conCho = $derived(Math.max(0, Math.ceil((batDauHoc + som * 1000 - bayGio) / 1000)));
 	const chuaTap = $derived(luot.tu.filter((i) => !dem[i]?.ky));
-	const duocXong = $derived(conCho === 0 && chuaTap.length === 0);
+	const duocXong = $derived(daHetGio || (conCho === 0 && chuaTap.length === 0));
 	$effect(() => {
 		const h = setInterval(() => (bayGio = Date.now()), 500);
 		return () => clearInterval(h);
@@ -79,9 +86,18 @@
 
 	onMount(() => {
 		napVideoThucNghiem().then((v) => (video = v));
-		if (!kho.phien!.hetGio) kho.datHetGio(Date.now() + thoiGian * 1000);
 		for (const i of luot.tu) dem[i] ??= { ky: 0, dung: 0, mo: 0, bo: 0 };
 		if (coPhanHoi) amThanh.khoiTao();
+	});
+
+	// bat dau tinh gio khi camera chay lan dau (F5 giua buoc: hetGio da luu -> giu nguyen)
+	const tMo = Date.now();
+	$effect(() => {
+		if (phien.trangThai !== 'chay' || kho.phien?.hetGio) return;
+		untrack(() => {
+			kho.datHetGio(Date.now() + thoiGian * 1000);
+			kho.ghi({ buoc, su_kien: 'bat-dau-tinh-gio', lan: luot.lan, bo: luot.bo, dieu_kien: luot.dk, ms: Date.now() - tMo });
+		});
 	});
 
 	// khung xuong mau cua tu dang hoc (cho "Xem lai: ban va mau")
@@ -216,20 +232,24 @@
 	}
 
 	function xongSom() {
-		if (!CHO_XONG_SOM || !duocXong) return;
+		if (!duocXong) return;
 		if (!xacNhan) {
 			xacNhan = true;
 			setTimeout(() => (xacNhan = false), 4000);
 			return;
 		}
-		ketThuc('som');
+		ketThuc(daHetGio ? 'sau-het-gio' : 'som');
 	}
 
+	// het gio: chi mo nut, nguoi hoc tu bam qua (ghi lai moc het gio de tinh thoi gian tap them)
 	function hetGio() {
-		ketThuc('het-gio');
+		if (daXong || daHetGio) return;
+		daHetGio = true;
+		xacNhan = false;
+		kho.ghi({ buoc, su_kien: 'het-gio', lan: luot.lan, bo: luot.bo, dieu_kien: luot.dk, ms: thoiGian * 1000 });
 	}
 
-	function ketThuc(cach: 'som' | 'het-gio') {
+	function ketThuc(cach: 'som' | 'sau-het-gio') {
 		if (daXong) return;
 		daXong = true;
 		phien.dung();
@@ -239,7 +259,7 @@
 			lan: luot.lan,
 			bo: luot.bo,
 			dieu_kien: luot.dk,
-			ms: Math.min(Date.now() - batDauHoc, thoiGian * 1000),
+			ms: Date.now() - batDauHoc, // khong cat o thoiGian: tap them sau het gio cung tinh
 			ghi_chu: `cach=${cach}`
 		});
 		for (const i of luot.tu) {
@@ -266,14 +286,18 @@
 		<h1>Học {luot.tu.length} từ</h1>
 	</div>
 	<div class="gio-xong">
-		<DongHo hetGio={kho.phien?.hetGio ?? Date.now() + thoiGian * 1000} {thoiGian} onHet={hetGio} />
-		{#if CHO_XONG_SOM}
+		<DongHo hetGio={kho.phien?.hetGio ?? null} {thoiGian} onHet={hetGio} />
+		{#if !kho.phien?.hetGio}<small class="vi-sao">Đồng hồ chạy khi camera mở xong</small>{/if}
+		{#if CHO_XONG_SOM || daHetGio}
 		<button class="nut" class:xac-nhan={xacNhan} disabled={!duocXong} onclick={xongSom} data-testid="xong-som">
 			<CircleCheck size={18} />
-			{xacNhan ? 'Bấm lần nữa để sang phần sau' : 'Mình học xong rồi'}
+			{xacNhan ? 'Bấm lần nữa để sang phần sau' : daHetGio ? 'Sang phần sau' : 'Mình học xong rồi'}
 		</button>
 		{:else}
-			<small class="vi-sao">Học đến hết giờ, web tự sang phần sau. Hãy tập đủ cả {luot.tu.length} từ.</small>
+			<small class="vi-sao">Hãy tập đủ cả {luot.tu.length} từ. Hết giờ sẽ có nút sang phần sau.</small>
+		{/if}
+		{#if daHetGio}
+			<small class="vi-sao" data-testid="het-gio">Hết giờ gợi ý. Bạn có thể tập thêm hoặc bấm để sang phần sau.</small>
 		{/if}
 		{#if CHO_XONG_SOM && !duocXong}
 			<small class="vi-sao">

@@ -1,14 +1,19 @@
-<!-- Dong ho dem nguoc theo moc tuyet doi (Date.now) -> tai lai trang van dung gio. -->
+<!-- Dong ho dem nguoc theo moc tuyet doi (Date.now) -> tai lai trang van dung gio.
+	hetGio = null -> chua bat dau dem (vd: camera chua mo xong), dung yen o thoiGian. -->
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import Timer from '@lucide/svelte/icons/timer';
 
-	let { hetGio, thoiGian, onHet }: { hetGio: number; thoiGian: number; onHet: () => void } = $props();
+	let { hetGio, thoiGian, onHet }: { hetGio: number | null; thoiGian: number; onHet: () => void } = $props();
 	let conLai = $state(0);
 	let daBao = false;
 
 	onMount(() => {
 		const buoc = () => {
+			if (hetGio === null) {
+				conLai = thoiGian;
+				return;
+			}
 			conLai = Math.max(0, Math.ceil((hetGio - Date.now()) / 1000));
 			if (conLai <= 0 && !daBao) {
 				daBao = true;

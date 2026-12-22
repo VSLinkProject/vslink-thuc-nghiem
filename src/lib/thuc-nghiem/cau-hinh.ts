@@ -55,14 +55,16 @@ export const KE_HOACH: Record<Nhom, [{ bo: MaBo; dk: DieuKien }, { bo: MaBo; dk:
 /**
  * Thoi gian (giay). hoc = toi da moi bo; som = sau bao lau duoc bam "Minh hoc xong roi" (va phai
  * da ky thu ca 6 tu); nghi = buoc nghi truoc bai sau.
- * CHOT 18/12 (nhom): toi da 2 phut moi bo, CHO xong som. Cau hoi H1 la "phan hoi tot hon, TINH CA
+ * CHOT 18/12 (nhom): toi da 2 phut moi bo, CHO xong som. 22/12 (Hazel): 3 phut, het gio KHONG tu
+ * chuyen ma mo nut de tu bam sang (PIISE: co phan hoi
+ * ~27 s/tu -> 6 tu ~160 s, 2 phut se cat ngang phan lon nguoi co phan hoi). Cau hoi H1 la "phan hoi tot hon, TINH CA
  * viec phan hoi khien nguoi hoc luyen lau hon" (o PIISE: co phan hoi 108 s, khong 70 s). Vi vay thoi
  * gian hoc that (su_kien ket-thuc-hoc) duoc bao cao nhu MOT KET QUA (co che), KHONG dua vao lam bien
  * hieu chinh. Muon co dinh thoi gian: CHO_XONG_SOM = false.
  * ?nhanh=1 tren URL -> rut con vai giay de nhom chay thu.
  */
 export const CHO_XONG_SOM = true;
-export const THOI_GIAN = { hoc: 120, som: 60, nghi: 120 } as const;
+export const THOI_GIAN = { hoc: 180, som: 60, nghi: 120 } as const;
 export const THOI_GIAN_NHANH = { hoc: 45, som: 3, nghi: 3 } as const;
 
 /** So dap an (khong ke "Minh khong biet") o bai nhan biet: tu dung + tu de nham + cac tu khac. */
